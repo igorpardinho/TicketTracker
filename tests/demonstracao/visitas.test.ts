@@ -122,3 +122,79 @@ test("para de criar quando os bancos passam do tamanho total", async () => {
   await expect(visitas.criar("a")).rejects.toBeInstanceOf(DemonstracaoCheiaError);
   expect((await visitas.situacao()).vaga).toBe(false);
 });
+
+test("se recomeçar falha, a visita atual continua valendo", async () => {
+  const visitas = abrir({ visitas: 1 });
+  const { codigo, visita } = await visitas.criar("a");
+  const falha = spyOn(demo.bancos, "copiar").mockRejectedValueOnce(new Error("falhou"));
+  await expect(visitas.recomecar(codigo, "a")).rejects.toThrow("falhou");
+  falha.mockRestore();
+  expect(await visitas.achar(codigo)).toEqual(visita);
+  expect(await bancosDeVisita()).toEqual([visita.banco]);
+});
+
+test("dois recomeços ao mesmo tempo deixam uma visita só", async () => {
+  const visitas = abrir();
+  const { codigo } = await visitas.criar("a");
+  const novas = await Promise.all([visitas.recomecar(codigo, "a"), visitas.recomecar(codigo, "a")]);
+  expect(novas.filter(Boolean)).toHaveLength(1);
+  expect(await bancosDeVisita()).toEqual([novas.find(Boolean)!.visita.banco]);
+});
+
+test("recomeçar funciona mesmo no teto de tamanho, porque troca um banco por outro", async () => {
+  const { codigo } = await abrir().criar("a");
+  expect(await abrir({ bytes: 1 }).recomecar(codigo, "a")).toBeDefined();
+});
+
+test("bancos vencidos não deixam a demonstração cheia", async () => {
+  await abrir().criar("a");
+  await demo.controle.update(tabela).set({ expiraEm: new Date(Date.now() - 1_000) });
+  // Cabe o modelo e uma visita, mas não duas.
+  const teto = { bytes: (await demo.bancos.tamanhoTotal()) - 1 };
+  expect((await abrir(teto).situacao()).vaga).toBe(true);
+  expect(await bancosDeVisita()).toEqual([]);
+
+  await abrir().criar("b");
+  await demo.controle.update(tabela).set({ expiraEm: new Date(Date.now() - 1_000) });
+  await abrir(teto).criar("c");
+  expect(await bancosDeVisita()).toHaveLength(1);
+});
+
+test("uma reserva abandonada não ocupa vaga", async () => {
+  const visitas = abrir({ visitas: 1 });
+  await visitas.criar("a");
+  await demo.controle.update(tabela).set({ pronta: false, criadaEm: new Date(Date.now() - 6 * 60_000) });
+  expect((await visitas.situacao()).vaga).toBe(true);
+  await visitas.criar("b");
+});
+
+test("muitas consultas à situação medem os bancos uma vez só", async () => {
+  const visitas = abrir();
+  const medida = spyOn(demo.bancos, "tamanhoTotal");
+  await Promise.all(Array.from({ length: 20 }, () => visitas.situacao()));
+  await visitas.situacao();
+  expect(medida).toHaveBeenCalledTimes(1);
+  medida.mockRestore();
+});
+
+test("quem passou do limite por hora é recusado sem medir os bancos", async () => {
+  await abrir().criar("a");
+  const visitas = abrir({ novasPorHora: 1 });
+  const medida = spyOn(demo.bancos, "tamanhoTotal");
+  await expect(visitas.criar("a")).rejects.toBeInstanceOf(MuitasVisitasError);
+  expect(medida).not.toHaveBeenCalled();
+  medida.mockRestore();
+});
+
+test("se uma versão nova entra no meio da criação, a visita nasce do modelo novo", async () => {
+  const visitas = abrir();
+  const copiar = demo.bancos.copiar;
+  const troca = spyOn(demo.bancos, "copiar").mockImplementationOnce(async (modelo, banco) => {
+    await demo.montar("v2");
+    return copiar(modelo, banco);
+  });
+  const { codigo } = await visitas.criar("a");
+  troca.mockRestore();
+  expect(await visitas.achar(codigo)).toBeDefined();
+  expect((await demo.controle.select().from(tabela)).map(({ modelo }) => modelo)).toEqual([demo.bancos.nome("modelo", "v2")]);
+});

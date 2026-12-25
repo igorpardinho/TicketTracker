@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import postgres from "postgres";
+import { TRAVAS } from "../../src/demonstracao/controle";
 import { modelos, visitas } from "../../src/demonstracao/schema";
 import { abrirDemonstracaoDeTeste } from "../helpers/demonstracao";
 
@@ -73,4 +74,25 @@ test("duas versões montadas ao mesmo tempo terminam bem, e uma só fica", async
   const nomes = (await ativos()).map(({ banco }) => banco);
   expect(nomes).toHaveLength(1);
   expect(await demo.bancos.listar()).toEqual(nomes);
+});
+
+test("ativar um modelo espera quem está reservando uma vaga", async () => {
+  await demo.montar("v1");
+  let montagem: Promise<string> | undefined;
+  let terminou = false;
+  await demo.controle.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(${TRAVAS.visitas})`);
+    montagem = demo.montar("v2").finally(() => (terminou = true));
+    await Bun.sleep(2_000);
+    expect(terminou).toBe(false);
+  });
+  await montagem;
+  expect(await demo.bancos.listar()).toEqual([demo.bancos.nome("modelo", "v2")]);
+}, 15_000);
+
+test("remontar a mesma versão apaga sobras de outros modelos", async () => {
+  const modelo = await demo.montar("v1");
+  await demo.bancos.criar(demo.bancos.nome("modelo", "sobra"));
+  await demo.montar("v1");
+  expect(await demo.bancos.listar()).toEqual([modelo]);
 });

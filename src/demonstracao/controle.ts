@@ -13,8 +13,11 @@ export async function abrirControle(url: string) {
 }
 
 export function conectarControle(url: string) {
-  const client = postgres(url, { max: 5, onnotice: () => {} });
+  const client = postgres(url, { max: 3, idle_timeout: 10, onnotice: () => {} });
   return { client, db: drizzle(client, { schema }) };
 }
+
+// Travas do Postgres, uma por assunto.
+export const TRAVAS = { visitas: 7_305_522, modelo: 7_305_523 };
 
 export type Controle = ReturnType<typeof conectarControle>["db"];

@@ -3,25 +3,28 @@ import { createDb } from "../db";
 import { migrar } from "../db/migrar";
 import { resumirErro } from "../log";
 import type { Bancos } from "./bancos";
-import type { Controle } from "./controle";
+import { type Controle, TRAVAS } from "./controle";
 import { inserirDados } from "./dados";
 import { modelos, visitas } from "./schema";
-
-// Diferente da trava das visitas: montar demora, e quem já tem modelo pode continuar entrando.
-const TRAVA = 7_305_523;
 
 type Opcoes = { controle: Controle; bancos: Bancos; versao: string; agora?: Date };
 
 // Monta o banco que cada visita copia. O anterior só sai de cena depois que o novo está pronto.
 export async function montarModelo({ controle, bancos, versao, agora = new Date() }: Opcoes) {
   const banco = bancos.nome("modelo", versao);
-  const anteriores = await controle.transaction(async (tx) => {
+  const anterior = await controle.transaction(async (tx) => {
     // Uma montagem por vez: duas publicações juntas apagariam o modelo uma da outra.
-    await tx.execute(sql`select pg_advisory_xact_lock(${TRAVA})`);
-    const [ativo] = await tx.select().from(modelos).where(and(eq(modelos.ativo, true), eq(modelos.banco, banco)));
-    if (ativo && (await bancos.listar("modelo")).includes(banco)) return [];
+    await tx.execute(sql`select pg_advisory_xact_lock(${TRAVAS.modelo})`);
+    const [atual] = await tx.select({ banco: modelos.banco }).from(modelos).where(eq(modelos.ativo, true));
+    // Sobras de montagens interrompidas ou que não puderam ser apagadas.
+    for (const sobra of await bancos.listar("modelo")) {
+      if (sobra !== atual?.banco) await apagarOuRegistrar(bancos, sobra);
+    }
+    if (atual?.banco === banco && (await bancos.listar("modelo")).includes(banco)) return undefined;
 
     await construir(bancos, banco, agora);
+    // Só agora, porque montar demora: quem reservou antes já está no controle e é encerrado; quem vem depois usa o novo.
+    await tx.execute(sql`select pg_advisory_xact_lock(${TRAVAS.visitas})`);
     await tx.update(modelos).set({ ativo: false }).where(eq(modelos.ativo, true));
     await tx
       .insert(modelos)
@@ -29,15 +32,15 @@ export async function montarModelo({ controle, bancos, versao, agora = new Date(
       .onConflictDoUpdate({ target: modelos.banco, set: { criadoEm: agora, ativo: true } });
     // O banco delas tem a estrutura da versão anterior.
     await tx.update(visitas).set({ encerradaEm: new Date() }).where(and(ne(visitas.modelo, banco), isNull(visitas.encerradaEm)));
-    return tx.select({ banco: modelos.banco }).from(modelos).where(eq(modelos.ativo, false));
+    return atual;
   });
-  for (const anterior of anteriores) await apagarOuRegistrar(bancos, anterior.banco);
+  if (anterior) await apagarOuRegistrar(bancos, anterior.banco);
   return banco;
 }
 
 async function construir(bancos: Bancos, banco: string, agora: Date) {
   try {
-    // Sobra de uma montagem interrompida.
+    // O ativo cujo banco sumiu, ou uma sobra que não pôde ser apagada.
     await bancos.apagar(banco);
     await bancos.criar(banco);
     await migrar(bancos.urlDe(banco));

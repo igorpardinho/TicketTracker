@@ -5,10 +5,10 @@ import type { Bancos } from "./bancos";
 type Opcoes = { bancos: Pick<Bancos, "urlDe">; cookieSeguro: boolean; proxyConfiavel: boolean; maximo?: number };
 
 // Guarda o sistema montado para as visitas mais recentes, porque montá-lo a cada pedido custaria caro.
-export function criarConexoes({ bancos, cookieSeguro, proxyConfiavel, maximo = 20 }: Opcoes) {
+export function criarConexoes({ bancos, cookieSeguro, proxyConfiavel, maximo = 10 }: Opcoes) {
   const montar = (banco: string) => {
     // Poucas conexões, e só enquanto há uso: o limite do servidor é dividido por todas as visitas.
-    const { db, client } = createDb(bancos.urlDe(banco), { max: 2, idle_timeout: 20 });
+    const { db, client } = createDb(bancos.urlDe(banco), { max: 1, idle_timeout: 10 });
     return { db, client, app: createApp({ db, cookieSeguro, proxyConfiavel }), emUso: 0 };
   };
   type Conexao = ReturnType<typeof montar>;

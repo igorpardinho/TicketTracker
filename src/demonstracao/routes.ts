@@ -13,12 +13,11 @@ import type { Conexoes } from "./conexoes";
 import { PERSONAS } from "./dados";
 import { PerfilDesativadoError, SemVisitaError } from "./erros";
 import { entradaModel, limpezaModel, situacaoModel } from "./model";
-import type { Visita, Visitas } from "./visitas";
+import { LIMPEZA_POR_VEZ, type Visita, type Visitas } from "./visitas";
 
 const COOKIE_VISITA = "visita";
 // Mais longo que a visita, para a capa saber dizer que ela terminou.
 const DURACAO_DO_COOKIE_SEGUNDOS = 7 * 24 * 60 * 60;
-const LIMPEZA_POR_VISITA = 5;
 
 type Cookies = Record<string, Cookie<unknown>>;
 
@@ -55,7 +54,17 @@ export function demonstracaoRoutes({ visitas, conexoes, origemDe, cookieSeguro, 
       path: "/",
       maxAge: DURACAO_DO_COOKIE_SEGUNDOS,
     });
-    depois(visitas.limpar({ maximo: LIMPEZA_POR_VISITA }).catch((error) => console.error(resumirErro(error))));
+  }
+
+  // Entra em uma visita recém-criada. A limpeza vem por último, para não disputar o banco com quem espera entrar.
+  async function estrear(nova: { codigo: string; visita: Visita }, perfil: Perfil, cookie: Cookies) {
+    // Antes da sessão: se ela falhar, a pessoa ainda fica com a visita que ocupou a vaga.
+    gravarVisita(cookie, nova.codigo);
+    try {
+      return await abrirSessao(nova.visita, perfil, cookie);
+    } finally {
+      depois(visitas.limpar({ maximo: LIMPEZA_POR_VEZ }).catch((error) => console.error(resumirErro(error))));
+    }
   }
 
   // Entra sem senha em uma das três contas do modelo, e em nenhuma outra.
@@ -83,13 +92,9 @@ export function demonstracaoRoutes({ visitas, conexoes, origemDe, cookieSeguro, 
       detail: { summary: "Diz se há uma visita valendo e se há vaga para outra" },
     })
     .post("/entrar", async ({ body, cookie, request, server }) => {
-      let visita = await visitas.achar(codigoDaVisita(cookie));
-      if (!visita) {
-        const nova = await visitas.criar(origemDe({ request, server }));
-        gravarVisita(cookie, nova.codigo);
-        visita = nova.visita;
-      }
-      return abrirSessao(visita, body.perfil, cookie);
+      const visita = await visitas.achar(codigoDaVisita(cookie));
+      if (visita) return abrirSessao(visita, body.perfil, cookie);
+      return estrear(await visitas.criar(origemDe({ request, server })), body.perfil, cookie);
     }, {
       body: entradaModel,
       response: { 200: usuarioModel },
@@ -99,8 +104,7 @@ export function demonstracaoRoutes({ visitas, conexoes, origemDe, cookieSeguro, 
       const nova = await visitas.recomecar(codigoDaVisita(cookie), origemDe({ request, server }));
       if (!nova) throw new SemVisitaError("Sua demonstração terminou. Escolha um perfil para começar outra");
       await conexoes.fechar(nova.anterior.banco);
-      gravarVisita(cookie, nova.codigo);
-      return abrirSessao(nova.visita, body.perfil, cookie);
+      return estrear(nova, body.perfil, cookie);
     }, {
       body: entradaModel,
       response: { 200: usuarioModel },

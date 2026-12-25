@@ -1,8 +1,13 @@
 import postgres from "postgres";
 
+export const BANCO_INEXISTENTE = "3D000";
+
+export const codigoDoErro = (error: unknown) =>
+  error instanceof Error && "code" in error && typeof error.code === "string" ? error.code : undefined;
+
 // Cria, copia e apaga os bancos da demonstração. Todos começam com `prefixo`, e nenhum outro é alcançado.
 export function criarBancos({ url, prefixo }: { url: string; prefixo: string }) {
-  const admin = postgres(url, { max: 5, idle_timeout: 20, onnotice: () => {} });
+  const admin = postgres(url, { max: 3, idle_timeout: 10, onnotice: () => {} });
 
   // Nome de banco não pode ser parâmetro de consulta, então só passa o que não precisa de aspas.
   const conferido = (banco: string) => {
@@ -36,13 +41,24 @@ export function criarBancos({ url, prefixo }: { url: string; prefixo: string }) 
         select datname from pg_database where starts_with(datname, ${tipo ? `${prefixo}${tipo}_` : prefixo}) order by datname`;
       return linhas.map(({ datname }) => datname);
     },
-    async tamanhoTotal() {
-      const [linha] = await admin<{ bytes: number }[]>`
-        select coalesce(sum(pg_database_size(oid)), 0)::float8 as bytes from pg_database where starts_with(datname, ${prefixo})`;
-      return linha!.bytes;
-    },
+    tamanhoTotal: () =>
+      repetirSeSumir(async () => {
+        const [linha] = await admin<{ bytes: number }[]>`
+          select coalesce(sum(pg_database_size(oid)), 0)::float8 as bytes from pg_database where starts_with(datname, ${prefixo})`;
+        return linha!.bytes;
+      }),
     encerrar: () => admin.end(),
   };
 }
 
 export type Bancos = ReturnType<typeof criarBancos>;
+
+// Medir um banco que está sendo apagado dá erro para quem não é superusuário.
+export async function repetirSeSumir<T>(tarefa: () => Promise<T>, tentativas = 5): Promise<T> {
+  try {
+    return await tarefa();
+  } catch (error) {
+    if (tentativas <= 1 || !["42704", BANCO_INEXISTENTE].includes(codigoDoErro(error) ?? "")) throw error;
+    return repetirSeSumir(tarefa, tentativas - 1);
+  }
+}
