@@ -1,5 +1,5 @@
 import { ErroDeDominio } from "../erros";
-import type { Status } from "./service";
+import type { Status } from "./regras";
 
 export class ChamadoNaoEncontradoError extends ErroDeDominio {
   constructor() {

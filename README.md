@@ -53,6 +53,19 @@ Em **Code → Codespaces**, crie um codespace. Ele instala o Bun, o Node e o nav
 
 Na primeira vez, instale o navegador dos testes de tela: `bunx --bun playwright install --with-deps chromium-headless-shell`.
 
+## Onde mexer
+Cada assunto da API é uma pasta em `src/modules/`. Um pedido passa por `routes.ts` (HTTP), `service.ts` (o que acontece, passo a passo) e `repositorio.ts` (o banco). Em `auth`, o service se divide em `senhas.ts`, `sessoes.ts` e `tentativas.ts`.
+
+| Para | Mexa em |
+|---|---|
+| Mudar de qual situação um chamado passa para qual | `ORIGENS`, em `src/modules/chamados/regras.ts`, e os botões da tela, em `ACOES` (`web/src/lib/ficha.ts`) |
+| Acrescentar um campo ao chamado | `src/db/schema.ts`, `bun run db:generate` e `bun run db:migrate`; em `chamados`, `repositorio.ts` e `model.ts` |
+| Deixar a pessoa preencher esse campo | Também `NovoChamado` e `mesmoChamado`, em `regras.ts`, e `abrirChamado`, em `service.ts`: sem isso, a API aceita o campo e grava o valor padrão |
+| Criar uma rota | `routes.ts` do módulo, com `perfis`, chamando uma função do `service.ts` |
+| Recusar algo por uma regra nova | Uma classe no `erros.ts` do módulo, lançada pelo `service.ts`; o status sai do tipo dela |
+
+Os testes ficam em `tests/`, e `tests/arquitetura.test.ts` avisa se um arquivo importar o que não deve.
+
 ## Endpoints
 | Rota | Quem acessa |
 |---|---|
