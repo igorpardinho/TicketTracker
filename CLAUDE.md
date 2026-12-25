@@ -48,7 +48,7 @@ Estrutura atual:
 - `src/modules/comentarios/`: conversa do chamado
 - `scripts/`: tarefas de terminal, como criar o primeiro admin e subir o ambiente de desenvolvimento
 - `web/src/lib/`: rotas, sessão, chamadas à API e desenho das bordas; `componentes/`: peças visuais; `telas/`: uma por endereço
-- `src/db/schema.ts`: tabelas e enums; `src/db/index.ts`: `createDb(url)`
+- `src/db/schema.ts`: tabelas e enums; `src/db/index.ts`: `createDb(url)`; `src/db/migrar.ts`: `migrar(url)`, que aplica as migrations em qualquer ambiente (`drizzle-kit` só as gera)
 - `drizzle/`: migrations geradas
 
 Cada funcionalidade nova vira um módulo em `src/modules/<nome>/`:

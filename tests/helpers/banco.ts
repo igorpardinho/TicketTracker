@@ -1,6 +1,6 @@
-import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 import { createDb } from "../../src/db";
+import { migrar } from "../../src/db/migrar";
 import { chamados, comentarios, sessoes, tentativasLogin, usuarios } from "../../src/db/schema";
 import { loadEnv } from "../../src/env";
 
@@ -20,8 +20,8 @@ export async function abrirBancoDeTeste(nome: string) {
   await admin.unsafe(`CREATE DATABASE ${TEST_DB}`);
   await admin.end();
 
+  await migrar(testUrl.href);
   const { db, client } = createDb(testUrl.href);
-  await migrate(db, { migrationsFolder: "drizzle" });
 
   return {
     db,
