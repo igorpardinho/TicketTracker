@@ -11,7 +11,7 @@
     "test:telas": "bun run build && bun --bun playwright test",
     "typecheck": "tsc --noEmit && svelte-check --tsconfig web/tsconfig.json",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
+    "db:migrate": "bun scripts/migrar.ts",
     "admin:criar": "bun scripts/criar-admin.ts"
   },
   "dependencies": {

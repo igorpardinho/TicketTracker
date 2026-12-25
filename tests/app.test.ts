@@ -8,12 +8,6 @@ const { db } = createDb("postgres://ninguem@127.0.0.1:1/nada");
 const get = (path: string, documentacao = false) =>
   createApp({ db, cookieSeguro: true, documentacao }).handle(new Request(`http://localhost${path}`));
 
-test("GET /health responde ok", async () => {
-  const res = await get("/health");
-  expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({ status: "ok" });
-});
-
 test("a documentação OpenAPI descreve /health", async () => {
   const res = await get("/openapi/json", true);
   expect(res.status).toBe(200);

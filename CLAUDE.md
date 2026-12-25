@@ -39,6 +39,8 @@ Estrutura atual:
 - `src/web.ts`: serve o front compilado
 - `src/env.ts`: valida as variáveis de ambiente
 - `src/log.ts`: `resumirErro`, que descreve um erro sem os valores enviados
+- `src/prazo.ts`: `comPrazo`, para não esperar sem limite por um banco que não responde
+- `src/saude.ts`: `/health`, que consulta o banco
 - `src/seguranca.ts`: cabeçalhos de segurança e tamanho máximo das requisições
 - `src/erros.ts`: converte erros de domínio em status HTTP; registre aqui cada erro novo
 - `src/modules/auth/`: login, sessões e `plugin.ts`, que protege as rotas
@@ -48,7 +50,7 @@ Estrutura atual:
 - `src/modules/comentarios/`: conversa do chamado
 - `scripts/`: tarefas de terminal, como criar o primeiro admin e subir o ambiente de desenvolvimento
 - `web/src/lib/`: rotas, sessão, chamadas à API e desenho das bordas; `componentes/`: peças visuais; `telas/`: uma por endereço
-- `src/db/schema.ts`: tabelas e enums; `src/db/index.ts`: `createDb(url)`
+- `src/db/schema.ts`: tabelas e enums; `src/db/index.ts`: `createDb(url)`; `src/db/migrar.ts`: `migrar(url)`, que aplica as migrations em qualquer ambiente (`drizzle-kit` só as gera)
 - `drizzle/`: migrations geradas
 
 Cada funcionalidade nova vira um módulo em `src/modules/<nome>/`:

@@ -19,7 +19,19 @@ O front abre em http://localhost:5173. A API sobe em http://localhost:3000, com 
 
 A equipe busca os chamados na fila, responde, anota na via interna e muda a situação pelo carimbo. O solicitante abre chamados, acompanha os próprios nos canhotos e responde neles. O admin cadastra, desativa e reativa contas e redefine senhas, e cada pessoa troca a própria.
 
-Em produção, a própria API serve o front, em um endereço só: rode `bun run build` e depois `bun run start`.
+Em produção, a própria API serve o front, em um endereço só:
+
+```bash
+bun install && bun run build                          # compila o front
+rm -rf node_modules && bun install --production       # opcional: deixa só o que a API usa
+bun run db:migrate                                    # a cada versão nova, antes de subir
+bun run admin:criar                                   # só na primeira vez
+bun run start
+```
+
+O `.env.example` traz valores de desenvolvimento: em produção, use `COOKIE_SECURE=true` e `DOCUMENTACAO=false`.
+
+A API não aplica migrations ao subir. Em `db:migrate`, use a conexão direta do banco, não a de um pooler: uma trava impede que duas publicações migrem ao mesmo tempo, e ela não funciona pelo pooler.
 
 ### No GitHub Codespaces
 Em **Code → Codespaces**, crie um codespace. Ele instala o Bun, o Node e o navegador dos testes, gera o `.env` com uma senha aleatória, sobe o banco e aplica as migrations. Depois, rode `bun run admin:criar` e `bun run dev`.
@@ -43,6 +55,7 @@ Na primeira vez, instale o navegador dos testes de tela: `bunx --bun playwright 
 ## Endpoints
 | Rota | Quem acessa |
 |---|---|
+| `GET /health` | Todos; responde 503 se o banco não atender |
 | `POST /auth/login` | Todos |
 | `POST /auth/logout` | Todos |
 | `GET /auth/eu` | Usuário com login |
