@@ -11,6 +11,7 @@ export const usuarios = pgTable(
     nome: text().notNull(),
     email: varchar({ length: 255 }).notNull(),
     perfil: perfil().notNull(),
+    senhaHash: text("senha_hash").notNull(),
   },
   (t) => [uniqueIndex("usuarios_email_unico").on(sql`lower(${t.email})`)],
 );
@@ -28,4 +29,17 @@ export const chamados = pgTable(
       .references(() => usuarios.id, { onDelete: "restrict" }),
   },
   (t) => [index("chamados_usuario_id_idx").on(t.usuarioId)],
+);
+
+export const sessoes = pgTable(
+  "sessoes",
+  {
+    // SHA-256 do token: quem ler o banco não consegue usar a sessão.
+    tokenHash: text("token_hash").primaryKey(),
+    usuarioId: integer("usuario_id")
+      .notNull()
+      .references(() => usuarios.id, { onDelete: "cascade" }),
+    expiraEm: timestamp("expira_em", { withTimezone: true }).notNull(),
+  },
+  (t) => [index("sessoes_usuario_id_idx").on(t.usuarioId)],
 );
