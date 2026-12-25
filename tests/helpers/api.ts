@@ -2,7 +2,7 @@ import { createApp } from "../../src/app";
 import type { Db } from "../../src/db";
 import { usuarios } from "../../src/db/schema";
 import { COOKIE_SESSAO } from "../../src/modules/auth/plugin";
-import { iniciarSessao } from "../../src/modules/auth/service";
+import { iniciarSessao } from "../../src/modules/auth/sessoes";
 import type { NovoUsuario } from "../../src/modules/usuarios/service";
 
 export const SENHA = "senha-de-teste-1";

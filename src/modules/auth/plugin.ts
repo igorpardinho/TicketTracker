@@ -2,7 +2,7 @@ import { type Cookie, Elysia } from "elysia";
 import type { Db } from "../../db";
 import { perfil } from "../../db/schema";
 import { NaoAutenticadoError, SemPermissaoError } from "./erros";
-import { DURACAO_SESSAO_SEGUNDOS, usuarioDaSessao } from "./service";
+import { DURACAO_SESSAO_SEGUNDOS, usuarioDaSessao } from "./sessoes";
 
 export type Perfil = (typeof perfil.enumValues)[number];
 

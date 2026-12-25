@@ -1,5 +1,5 @@
 import { t } from "elysia";
-import { senhaModel } from "../usuarios/model";
+import { senhaModel } from "../model";
 
 export const loginModel = t.Object({
   // Recusa NUL, que o Postgres não aceita em texto.

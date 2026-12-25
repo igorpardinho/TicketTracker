@@ -1,10 +1,11 @@
 import { Elysia } from "elysia";
 import type { Db } from "../../db";
-import { usuarioModel } from "../usuarios/model";
+import { usuarioModel } from "../model";
 import { loginModel, trocaDeSenhaModel } from "./model";
 import type { OrigemDe } from "./origem";
 import { autenticacao, COOKIE_SESSAO, gravarSessao, TODOS_OS_PERFIS } from "./plugin";
-import { entrar, sair, trocarSenha } from "./service";
+import { entrar, trocarSenha } from "./senhas";
+import { sair } from "./sessoes";
 
 export const authRoutes = (db: Db, cookieSeguro: boolean, origemDe: OrigemDe) =>
   new Elysia({ prefix: "/auth" })
