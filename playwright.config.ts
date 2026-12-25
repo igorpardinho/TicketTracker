@@ -1,5 +1,13 @@
 import { defineConfig } from "@playwright/test";
 
+// Quem grava dados usa outro servidor, com outro banco, para não mudar o que os demais testes contam.
+const servidor = (porta: number, banco: string) => ({
+  command: `bun tests/e2e/servidor.ts ${porta} ${banco}`,
+  url: `http://localhost:${porta}/health`,
+  reuseExistingServer: false,
+  stderr: "pipe" as const,
+});
+
 export default defineConfig({
   testDir: "tests/e2e",
   // Outra terminação que não .test/.spec, para o `bun test` não pegar estes arquivos.
@@ -12,11 +20,10 @@ export default defineConfig({
   timeout: 15_000,
   expect: { timeout: 3_000 },
   reporter: "list",
-  use: { baseURL: "http://localhost:3100", locale: "pt-BR", screenshot: "only-on-failure", actionTimeout: 3_000 },
-  webServer: {
-    command: "bun tests/e2e/servidor.ts",
-    url: "http://localhost:3100/health",
-    reuseExistingServer: false,
-    stderr: "pipe",
-  },
+  use: { locale: "pt-BR", screenshot: "only-on-failure", actionTimeout: 3_000 },
+  projects: [
+    { name: "leitura", testIgnore: "**/escrita/**", use: { baseURL: "http://localhost:3100" } },
+    { name: "escrita", testDir: "tests/e2e/escrita", use: { baseURL: "http://localhost:3101" } },
+  ],
+  webServer: [servidor(3100, "e2e"), servidor(3101, "e2e_escrita")],
 });

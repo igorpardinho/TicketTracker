@@ -1,5 +1,6 @@
 import { api, pedir } from "./api";
 import { memoria } from "./memoria";
+import { rascunhos } from "./rascunhos";
 import type { Usuario } from "./rotas";
 
 class Sessao {
@@ -28,7 +29,10 @@ class Sessao {
   // Devolve o texto do erro, ou null se deu certo.
   async sair() {
     const { falha } = await pedir(api.auth.logout.post());
-    if (!falha) this.venceu();
+    if (!falha) {
+      rascunhos.apagarTudo();
+      this.venceu();
+    }
     return falha?.texto ?? null;
   }
 

@@ -10,10 +10,23 @@ const n = (valor: number) => valor.toFixed(1);
 const LARGURA_DO_FURO = 12;
 const RAIO_DO_FURO = 3.1;
 
+const RAIO_DO_RECORTE = 19;
+const PARTES_DO_LADO = 20;
+
+type Folha = {
+  largura: number;
+  altura: number;
+  canto: number;
+  semente: number;
+  // Em movimento: quanto os lados se curvam e a borda de baixo ondula, em pixels.
+  curva?: number;
+  onda?: number;
+  // Distância do topo ao recorte para o dedo, no lado direito.
+  recorte?: number;
+};
+
 // Folha destacada de um bloco: meia-lua de cada furo no topo e canto inferior direito dobrado.
-export function contornoDaFolha(
-  { largura, altura, canto, semente }: { largura: number; altura: number; canto: number; semente: number },
-) {
+export function contornoDaFolha({ largura, altura, canto, semente, curva = 0, onda = 0, recorte }: Folha) {
   const sortear = sorteio(semente);
   const furos = Math.max(1, Math.round(largura / LARGURA_DO_FURO));
   const passo = largura / furos;
@@ -26,8 +39,26 @@ export function contornoDaFolha(
     d += `L${n(x + papel * 0.3)} ${fibra()}L${n(x + papel * 0.7)} ${fibra()}L${n(x + papel)} 0`;
     d += `A${RAIO_DO_FURO} ${RAIO_DO_FURO} 0 0 0 ${n(x + passo)} 0`;
   }
-  d += `L${n(largura)} ${n(altura - canto * 1.25)}L${n(largura - canto)} ${n(altura)}`;
-  d += `C${n(largura * 0.7)} ${n(altura + 2)} ${n(largura * 0.3)} ${n(altura - 2)} 0 ${n(altura)}`;
+  // Quanto o lado se afasta da reta em cada altura, de 0 (topo) a 1 (base).
+  const curvada = curva !== 0 && altura > 0;
+  const desvio = (t: number) => (curvada ? curva * 4 * t * (1 - t) : 0);
+  const lado = (x: number, y: number) => `L${n(x + desvio(y / altura))} ${n(y)}`;
+  const alturas = Array.from({ length: PARTES_DO_LADO - 1 }, (_, i) => (altura * (i + 1)) / PARTES_DO_LADO);
+
+  const fimDoLado = altura - canto * 1.25;
+  const topo = (recorte ?? 0) - RAIO_DO_RECORTE;
+  const base = (recorte ?? 0) + RAIO_DO_RECORTE;
+  const recortada = recorte !== undefined && base < fimDoLado;
+  const direita = curvada ? alturas.filter((y) => y < fimDoLado) : [];
+  d += direita.filter((y) => !recortada || y < topo).map((y) => lado(largura, y)).join("");
+  if (recortada) {
+    d += lado(largura, topo);
+    d += `A${RAIO_DO_RECORTE} ${RAIO_DO_RECORTE} 0 0 0 ${n(largura + desvio(base / altura))} ${n(base)}`;
+    d += direita.filter((y) => y > base).map((y) => lado(largura, y)).join("");
+  }
+  d += `L${n(largura)} ${n(fimDoLado)}L${n(largura - canto)} ${n(altura + onda * 0.3)}`;
+  d += `C${n(largura * 0.7)} ${n(altura + onda * 1.6 + 2)} ${n(largura * 0.3)} ${n(altura - onda - 2)} 0 ${n(altura)}`;
+  if (curvada) d += alturas.toReversed().map((y) => lado(0, y)).join("");
   return `${d}Z`;
 }
 
@@ -52,4 +83,20 @@ export function riscoDeCaneta(
     `Q${p(w / 2, h + 1)} ${p(raio, h)}Q${p(-1, h)} ${p(0, h - raio)}`,
     `L${p(0, raio)}Q${p(0, -1)} ${p(raio + 14, -1)}`,
   ].join("");
+}
+
+// Bloco de borracha cortado à mão: um retângulo com a borda levemente irregular.
+export function contornoDaBorracha(
+  { largura: w, altura: h, semente }: { largura: number; altura: number; semente: number },
+) {
+  const sortear = sorteio(semente);
+  const pontos: string[] = [];
+  const marcar = (x: number, y: number) =>
+    pontos.push(`${n(x + (sortear() - 0.5) * 3.6)} ${n(y + (sortear() - 0.5) * 3.6)}`);
+  marcar(0, 0);
+  for (let x = 11; x < w - 4; x += 11) marcar(x, 0);
+  for (let y = 4; y < h - 3; y += 9) marcar(w, y);
+  for (let x = w - 5; x > 4; x -= 11) marcar(x, h);
+  for (let y = h - 4; y > 3; y -= 9) marcar(0, y);
+  return `M${pontos.join("L")}Z`;
 }

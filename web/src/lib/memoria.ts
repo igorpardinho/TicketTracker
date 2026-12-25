@@ -3,6 +3,10 @@ class Memoria {
   #usuarioId: number | null = null;
   #valores = new Map<string, unknown>();
 
+  get dono() {
+    return this.#usuarioId;
+  }
+
   // Avisa de quem é a sessão. Se a pessoa mudou, apaga tudo.
   pertence(usuarioId: number | null) {
     if (usuarioId === this.#usuarioId) return;
@@ -17,6 +21,10 @@ class Memoria {
 
   guardar(chave: string, valor: unknown) {
     this.#valores.set(chave, valor);
+  }
+
+  apagar(chave: string) {
+    this.#valores.delete(chave);
   }
 }
 

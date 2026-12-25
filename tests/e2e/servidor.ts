@@ -1,10 +1,11 @@
-// API com o front compilado e um banco só dos testes de tela. Iniciado pelo Playwright.
+// API com o front compilado e um banco só dos testes de tela. Iniciado pelo Playwright: servidor.ts <porta> <banco>
 import { createApp } from "../../src/app";
 import { chamados, comentarios, usuarios } from "../../src/db/schema";
 import { senhaHash } from "../helpers/api";
 import { abrirBancoDeTeste } from "../helpers/banco";
 
-const { db } = await abrirBancoDeTeste("e2e");
+const [porta, banco] = process.argv.slice(2);
+const { db } = await abrirBancoDeTeste(banco!);
 const hash = await senhaHash;
 
 const pessoas = await db.insert(usuarios).values(
@@ -40,4 +41,4 @@ await db.insert(comentarios).values([
   { chamadoId: 1, autorId: id("Renata"), texto: "Tem um rolete no armário do 1º andar.", interno: true },
 ]);
 
-createApp({ db, cookieSeguro: false, web: "web/dist" }).listen(3100);
+createApp({ db, cookieSeguro: false, web: "web/dist" }).listen(Number(porta));

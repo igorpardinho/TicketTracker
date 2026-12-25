@@ -2,13 +2,16 @@
   import type { Snippet } from "svelte";
   import { contornoDaFolha, dobraDaFolha } from "../lib/contorno";
 
-  let { cor = "branca", semente = 11, children }: {
+  let { cor = "branca", semente = 11, canto = 16, curva = 0, onda = 0, recorte, children }: {
     cor?: "branca" | "amarela";
     semente?: number;
+    // Os quatro são os de `contornoDaFolha`.
+    canto?: number;
+    curva?: number;
+    onda?: number;
+    recorte?: number;
     children: Snippet;
   } = $props();
-
-  const CANTO = 16;
 
   let largura = $state(0);
   let altura = $state(0);
@@ -17,8 +20,8 @@
 <div class={["folha", cor]} bind:offsetWidth={largura} bind:offsetHeight={altura}>
   <!-- SVG, e não canvas: uma conversa longa passaria do tamanho máximo de um canvas. -->
   <svg aria-hidden="true">
-    <path class="papel" d={contornoDaFolha({ largura, altura, canto: CANTO, semente })} />
-    <path class="dobra" d={dobraDaFolha({ largura, altura, canto: CANTO })} />
+    <path class="papel" d={contornoDaFolha({ largura, altura, canto, semente, curva, onda, recorte })} />
+    <path class="dobra" d={dobraDaFolha({ largura, altura, canto })} />
   </svg>
   {@render children()}
 </div>

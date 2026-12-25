@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { contornoDaFolha, riscoDeCaneta } from "../../web/src/lib/contorno";
+import { contornoDaFolha, riscoDeCaneta, contornoDaBorracha } from "../../web/src/lib/contorno";
 
 const folha = { largura: 520, altura: 700, canto: 16, semente: 11 };
 const botao = { largura: 118, altura: 44, semente: 7 };
@@ -33,4 +33,33 @@ test.each([0, 118])("o risco da caneta com %p de largura só tem números válid
   const d = riscoDeCaneta({ ...botao, largura });
   expect(d).toStartWith("M");
   expect(d).not.toMatch(/NaN|Infinity/);
+});
+
+test("a borda da borracha é fechada, repetível e sem números inválidos", () => {
+  for (const tamanho of [{ largura: 180, altura: 46 }, { largura: 0, altura: 0 }]) {
+    const d = contornoDaBorracha({ ...tamanho, semente: 91 });
+    expect(d).toMatch(/^M.*Z$/);
+    expect(d).not.toMatch(/NaN|Infinity/);
+    expect(contornoDaBorracha({ ...tamanho, semente: 91 })).toBe(d);
+  }
+});
+
+test("uma folha parada tem o mesmo contorno, com ou sem os valores do movimento", () => {
+  expect(contornoDaFolha({ ...folha, curva: 0, onda: 0 })).toBe(contornoDaFolha(folha));
+});
+
+test("curva, onda e recorte mudam o contorno sem criar números inválidos", () => {
+  const parada = contornoDaFolha(folha);
+  for (const extra of [{ curva: 18 }, { curva: -20 }, { onda: 6 }, { recorte: 300 }]) {
+    const d = contornoDaFolha({ ...folha, ...extra });
+    expect(d).not.toBe(parada);
+    expect(d).toMatch(/^M.*Z$/);
+    expect(d).not.toMatch(/NaN|Infinity/);
+  }
+  expect(contornoDaFolha({ ...folha, altura: 0, largura: 0, curva: 5, recorte: 300 })).not.toMatch(/NaN|Infinity/);
+});
+
+test("o recorte para o dedo só aparece se couber na folha", () => {
+  expect(contornoDaFolha({ ...folha, recorte: 300 })).toContain("A19 19");
+  expect(contornoDaFolha({ ...folha, altura: 200, recorte: 300 })).not.toContain("A19 19");
 });

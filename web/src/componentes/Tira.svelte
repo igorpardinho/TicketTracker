@@ -2,7 +2,7 @@
   import { contornoDaFolha } from "../lib/contorno";
   import type { Chamado } from "../lib/fila";
   import { dataHora, numero } from "../lib/formato";
-  import { seguirLink } from "../lib/navegacao.svelte";
+  import { navegacao, seguirLink } from "../lib/navegacao.svelte";
   import Carimbo from "./Carimbo.svelte";
 
   let { chamado, mostrarSituacao }: { chamado: Chamado; mostrarSituacao: boolean } = $props();
@@ -16,6 +16,7 @@
 <a
   href="/ficha/{chamado.id}"
   onclick={seguirLink}
+  style:view-transition-name={navegacao.emTransicao === chamado.id ? "ficha" : undefined}
   style:translate="{((chamado.id * 5) % 9) - 4}px"
   bind:offsetWidth={largura}
   bind:offsetHeight={altura}

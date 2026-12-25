@@ -13,6 +13,12 @@ test("guarda enquanto a pessoa é a mesma", () => {
   expect(memoria.ler("outra")).toBeUndefined();
 });
 
+test("diz de quem são os dados, para um pedido antigo não gravar nos de outra pessoa", () => {
+  expect(memoria.dono).toBe(1);
+  memoria.pertence(2);
+  expect(memoria.dono).toBe(2);
+});
+
 test.each([2, null])("apaga tudo quando a pessoa passa a ser %p", (id) => {
   memoria.pertence(id);
   expect(memoria.ler("chamados")).toBeUndefined();
