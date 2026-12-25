@@ -67,6 +67,7 @@ Regras:
 - Segredos só no `.env`. Ao criar uma variável, atualize `src/env.ts` e `.env.example`.
 - Só admin cadastra usuários; não existe autocadastro.
 - Sessões ficam no banco, com o hash do token; o token só vai no cookie `HttpOnly`.
+- Toda conferência de senha passa por `conferirSenha` (`auth/service.ts`), que aplica o limite de tentativas por conta.
 - Toda rota nova declara `perfis: [...]` (de `auth/plugin.ts`) e tem testes para 401 e 403. Rota pública é exceção e precisa ser combinada.
 - Nunca devolva nem registre em log senha, hash ou token.
 - Solicitante abre chamados e só alcança os próprios (os demais respondem 404). Atendente e admin veem todos e mudam o status. O filtro fica no service (`visiveisPara`); use-o em toda consulta nova de chamados.

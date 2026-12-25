@@ -43,3 +43,10 @@ export const sessoes = pgTable(
   },
   (t) => [index("sessoes_usuario_id_idx").on(t.usuarioId)],
 );
+
+// Uma linha por e-mail com erros recentes; some quando a pessoa entra ou o prazo vence.
+export const tentativasLogin = pgTable("tentativas_login", {
+  email: text().primaryKey(),
+  tentativas: integer().notNull(),
+  expiraEm: timestamp("expira_em", { withTimezone: true }).notNull(),
+});

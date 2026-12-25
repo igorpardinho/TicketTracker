@@ -1,13 +1,27 @@
-import { and, eq, gt, lte, sql } from "drizzle-orm";
+import { and, eq, gt, lte, ne, sql } from "drizzle-orm";
 import type { Db } from "../../db";
-import { sessoes, usuarios } from "../../db/schema";
+import { sessoes, tentativasLogin, usuarios } from "../../db/schema";
 import { camposPublicos } from "../usuarios/service";
 
 export const DURACAO_SESSAO_SEGUNDOS = 7 * 24 * 60 * 60;
+const MAXIMO_DE_TENTATIVAS = 5;
+const BLOQUEIO_SEGUNDOS = 15 * 60;
 
 export class CredenciaisInvalidasError extends Error {
   constructor() {
     super("E-mail ou senha inválidos");
+  }
+}
+
+export class SenhaAtualIncorretaError extends Error {
+  constructor() {
+    super("Senha atual incorreta");
+  }
+}
+
+export class TentativasExcedidasError extends Error {
+  constructor(readonly segundosDeEspera: number) {
+    super("Muitas tentativas. Aguarde alguns minutos e tente de novo");
   }
 }
 
@@ -28,17 +42,59 @@ const hashFicticio = Bun.password.hash(crypto.randomUUID());
 
 const hashDoToken = (token: string) => new Bun.CryptoHasher("sha256").update(token).digest("hex");
 
-export async function entrar(db: Db, email: string, senha: string) {
+// Confere a senha e devolve o usuário, ou undefined se o e-mail ou a senha estiverem errados.
+async function conferirSenha(db: Db, email: string, senha: string) {
+  await registrarTentativa(db, email);
+
   const [encontrado] = await db
     .select({ usuario: camposPublicos, senhaHash: usuarios.senhaHash })
     .from(usuarios)
     .where(eq(sql`lower(${usuarios.email})`, sql`lower(${email})`));
-
   const senhaCorreta = await Bun.password.verify(senha, encontrado?.senhaHash ?? (await hashFicticio));
-  if (!encontrado || !senhaCorreta) throw new CredenciaisInvalidasError();
+  if (!encontrado || !senhaCorreta) return undefined;
 
-  const { usuario } = encontrado;
+  await db.delete(tentativasLogin).where(eq(tentativasLogin.email, sql`lower(${email})`));
+  return encontrado.usuario;
+}
+
+// Conta a tentativa antes de conferir a senha, para requisições simultâneas não passarem do limite.
+async function registrarTentativa(db: Db, email: string) {
+  const agora = Date.now();
+  await db.delete(tentativasLogin).where(lte(tentativasLogin.expiraEm, new Date(agora)));
+  const [registro] = await db
+    .insert(tentativasLogin)
+    .values({ email: sql`lower(${email})`, tentativas: 1, expiraEm: new Date(agora + BLOQUEIO_SEGUNDOS * 1000) })
+    .onConflictDoUpdate({
+      target: tentativasLogin.email,
+      set: { tentativas: sql`${tentativasLogin.tentativas} + 1` },
+    })
+    .returning();
+  if (registro!.tentativas > MAXIMO_DE_TENTATIVAS) {
+    throw new TentativasExcedidasError(Math.max(1, Math.ceil((registro!.expiraEm.getTime() - agora) / 1000)));
+  }
+}
+
+export async function entrar(db: Db, email: string, senha: string) {
+  const usuario = await conferirSenha(db, email, senha);
+  if (!usuario) throw new CredenciaisInvalidasError();
   return { token: await iniciarSessao(db, usuario.id), usuario };
+}
+
+// Mantém a sessão do token informado e encerra as demais.
+export async function trocarSenha(
+  db: Db,
+  { email, token, senhaAtual, novaSenha }: { email: string; token: string; senhaAtual: string; novaSenha: string },
+) {
+  const usuario = await conferirSenha(db, email, senhaAtual);
+  if (!usuario) throw new SenhaAtualIncorretaError();
+
+  const senhaHash = await Bun.password.hash(novaSenha);
+  await db.transaction(async (tx) => {
+    await tx.update(usuarios).set({ senhaHash }).where(eq(usuarios.id, usuario.id));
+    await tx
+      .delete(sessoes)
+      .where(and(eq(sessoes.usuarioId, usuario.id), ne(sessoes.tokenHash, hashDoToken(token))));
+  });
 }
 
 export async function iniciarSessao(db: Db, usuarioId: number) {

@@ -15,6 +15,13 @@
       "when": 1798158074582,
       "tag": "0001_autenticacao",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798158938206,
+      "tag": "0002_tentativas_login",
+      "breakpoints": true
     }
   ]
 }

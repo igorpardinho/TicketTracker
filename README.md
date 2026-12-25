@@ -34,6 +34,7 @@ A API sobe em http://localhost:3000, com a documentação em `/openapi`.
 | `POST /auth/login` | Todos |
 | `POST /auth/logout` | Todos |
 | `GET /auth/eu` | Usuário com login |
+| `POST /auth/senha` | Usuário com login; troca a própria senha |
 | `POST /usuarios` | Admin |
 | `GET /usuarios` | Admin |
 | `POST /chamados` | Solicitante |
@@ -42,4 +43,4 @@ A API sobe em http://localhost:3000, com a documentação em `/openapi`.
 
 O status segue `aberto` → `em_andamento` → `resolvido` → `fechado`. Um chamado `resolvido` pode voltar para `aberto`; `fechado` é definitivo.
 
-A sessão fica em um cookie `HttpOnly` e dura 7 dias. Em produção, use HTTPS e `COOKIE_SECURE=true`.
+A sessão fica em um cookie `HttpOnly` e dura 7 dias. Trocar a senha encerra as outras sessões. Depois de 5 senhas erradas, a conta fica bloqueada por até 15 minutos. Em produção, use HTTPS e `COOKIE_SECURE=true`.

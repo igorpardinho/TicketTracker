@@ -1,9 +1,9 @@
 import { Elysia } from "elysia";
 import type { Db } from "../../db";
 import { usuarioModel } from "../usuarios/model";
-import { loginModel } from "./model";
+import { loginModel, trocaDeSenhaModel } from "./model";
 import { autenticacao, COOKIE_SESSAO, TODOS_OS_PERFIS } from "./plugin";
-import { DURACAO_SESSAO_SEGUNDOS, entrar, sair } from "./service";
+import { DURACAO_SESSAO_SEGUNDOS, entrar, sair, trocarSenha } from "./service";
 
 export const authRoutes = (db: Db, cookieSeguro: boolean) =>
   new Elysia({ prefix: "/auth" })
@@ -30,6 +30,14 @@ export const authRoutes = (db: Db, cookieSeguro: boolean) =>
       sessao.set({ value: "", path: "/", maxAge: 0 });
       set.status = 204;
     }, { detail: { summary: "Encerra a sessão" } })
+    .post("/senha", async ({ body, usuario, tokenDaSessao, set }) => {
+      await trocarSenha(db, { ...body, email: usuario.email, token: tokenDaSessao });
+      set.status = 204;
+    }, {
+      perfis: TODOS_OS_PERFIS,
+      body: trocaDeSenhaModel,
+      detail: { summary: "Troca a própria senha e encerra as outras sessões" },
+    })
     .get("/eu", ({ usuario }) => usuario, {
       perfis: TODOS_OS_PERFIS,
       response: { 200: usuarioModel },
