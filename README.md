@@ -11,6 +11,7 @@ bun install
 cp .env.example .env      # troque a senha nas duas variáveis
 docker compose up -d --wait
 bun run db:migrate
+bun run admin:criar        # cria o primeiro admin
 bun run dev
 ```
 
@@ -25,6 +26,7 @@ A API sobe em http://localhost:3000, com a documentação em `/openapi`.
 | `bun run typecheck` | Verifica os tipos |
 | `bun run db:generate` | Gera uma migration a partir de `src/db/schema.ts` |
 | `bun run db:migrate` | Aplica as migrations |
+| `bun run admin:criar` | Cria um admin pelo terminal |
 
 ## Endpoints
 | Rota | Quem acessa |
@@ -32,5 +34,7 @@ A API sobe em http://localhost:3000, com a documentação em `/openapi`.
 | `POST /auth/login` | Todos |
 | `POST /auth/logout` | Todos |
 | `GET /auth/eu` | Usuário com login |
+| `POST /usuarios` | Admin |
+| `GET /usuarios` | Admin |
 
 A sessão fica em um cookie `HttpOnly` e dura 7 dias. Em produção, use HTTPS e `COOKIE_SECURE=true`.
