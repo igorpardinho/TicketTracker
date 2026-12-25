@@ -13,7 +13,8 @@
     anotacoes: number;
     branca: Snippet;
     // Sem ela, a branca fica sozinha, no centro.
-    amarela?: Snippet;
+    // Recebe se a branca está coberta por ela, em tela estreita.
+    amarela?: Snippet<[boolean]>;
   } = $props();
 
   const LARGURA = 520;
@@ -208,7 +209,7 @@
         bind:offsetHeight={altura}
       >
         <Folha cor="amarela" semente={semente + 1} {curva} onda={onda * 0.5} recorte={300}>
-          <div class="miolo" inert={!puxada}>{@render amarela()}</div>
+          <div class="miolo" inert={!puxada}>{@render amarela(brancaCoberta)}</div>
         </Folha>
         <button
           class="aba"

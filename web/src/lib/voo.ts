@@ -5,12 +5,14 @@ const VOLTA_MS = 380;
 const SUAVE = "cubic-bezier(.3, .1, .2, 1)";
 
 // Leva uma cópia do botão até o campo, onde ela espera. O botão de verdade não sai do lugar nem perde o foco.
+// A cópia fica dentro da `folha`: anda com ela e some com ela.
 // Devolve null se não houver o que ver: movimento reduzido ou campo fora da janela.
-export function voar(botao: HTMLElement, campo: HTMLElement) {
+export function voar(botao: HTMLElement, campo: HTMLElement, folha: HTMLElement) {
   const de = botao.getBoundingClientRect();
   const ate = campo.getBoundingClientRect();
   if (!comMovimento() || ate.bottom < 0 || ate.top > innerHeight) return null;
 
+  const origem = folha.getBoundingClientRect();
   const copia = document.createElement("div");
   copia.dataset.voo = "";
   copia.inert = true;
@@ -18,13 +20,13 @@ export function voar(botao: HTMLElement, campo: HTMLElement) {
   Object.assign(copia.style, {
     position: "absolute",
     zIndex: "10",
-    left: `${de.x + scrollX}px`,
-    top: `${de.y + scrollY}px`,
+    left: `${de.x - origem.x}px`,
+    top: `${de.y - origem.y}px`,
     width: `${de.width}px`,
     pointerEvents: "none",
   });
   copia.append(botao.cloneNode(true));
-  document.body.append(copia);
+  folha.append(copia);
 
   const x = ate.x + ate.width / 2 - de.x - de.width / 2;
   const y = ate.y + ate.height / 2 - de.y - de.height / 2;

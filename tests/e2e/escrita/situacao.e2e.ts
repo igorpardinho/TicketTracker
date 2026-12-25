@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { abrirChamado, chamarComo, comSessao, titulo } from "../ajuda";
+import { abrirChamado, chamarComo, comSessao, puxarVia, titulo } from "../ajuda";
 
 const branca = (page: Page) => page.getByRole("region", { name: /^(Via do solicitante|Ordem de serviço)$/ });
 // O carimbo no campo "Situação" do formulário.
@@ -132,6 +132,8 @@ test("pelo teclado, o foco acompanha as mudanças até o fim", async ({ page }) 
   await expect(botao(page, "Fechar chamado")).toHaveAttribute("aria-disabled", "false");
   await page.keyboard.press("Enter");
   await expect(botao(page, CONFIRMAR)).toBeFocused();
+  // A confirmação só vale um instante depois de pedida.
+  await page.waitForTimeout(600);
   await page.keyboard.press("Enter");
   await expect(page.getByText(FECHADO)).toBeFocused();
 });
@@ -180,4 +182,82 @@ test("a fila já mostra a mudança ao voltar, sem esperar a API", async ({ page 
 test("o solicitante não tem botões de situação", async ({ page }) => {
   await abrirComo(page, "ana", await abrirChamado("Só leitura"));
   await expect(page.getByRole("main").getByRole("button")).toHaveText(["Responder"]);
+});
+
+test("pelo teclado, reabrir leva o foco à ação seguinte", async ({ page }) => {
+  await abrirComo(page, "caio", await abrirChamado("Reabrir no teclado", "resolvido"));
+  await botao(page, "Reabrir").press("Enter");
+  await expect(carimbo(page)).toHaveText("Aberto");
+  await expect(botao(page, "Começar atendimento")).toBeFocused();
+});
+
+test("dois toques rápidos não fecham, mesmo que o navegador os conte como cliques separados", async ({ page }) => {
+  await abrirComo(page, "caio", await abrirChamado("Dois toques", "resolvido"));
+  let mudancas = 0;
+  page.on("request", (pedido) => (mudancas += pedido.method() === "PATCH" ? 1 : 0));
+  await page.evaluate(`(async () => {
+    const botao = [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Fechar chamado"));
+    const tocar = () => botao.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    tocar();
+    await new Promise((pronto) => setTimeout(pronto, 150));
+    tocar();
+  })()`);
+  await expect(botao(page, CONFIRMAR)).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(mudancas).toBe(0);
+  await botao(page, CONFIRMAR).click();
+  await expect(carimbo(page)).toHaveText("Fechado");
+});
+
+test("se outra pessoa muda a situação, a confirmação de fechar volta ao começo", async ({ page }) => {
+  await page.clock.install();
+  const id = await abrirChamado("Confirmação velha", "resolvido");
+  await abrirComo(page, "caio", id);
+  await botao(page, "Fechar chamado").click();
+  await expect(botao(page, CONFIRMAR)).toBeVisible();
+  await chamarComo("renata", "patch", `/chamados/${id}/status`, { status: "aberto" });
+  await page.clock.runFor(15_000);
+  await expect(carimbo(page)).toHaveText("Aberto");
+  await chamarComo("renata", "patch", `/chamados/${id}/status`, { status: "em_andamento" });
+  await chamarComo("renata", "patch", `/chamados/${id}/status`, { status: "resolvido" });
+  await page.clock.runFor(15_000);
+  await expect(carimbo(page)).toHaveText("Resolvido");
+  await expect(botao(page, "Fechar chamado")).toBeVisible();
+});
+
+test("o carimbo no ar não fica sobre a fila, e a mudança vale mesmo assim", async ({ page }) => {
+  await comSessao(page, "caio");
+  const id = await abrirChamado("Saiu no meio");
+  await page.goto("/fila");
+  await page.getByRole("link", { name: "Saiu no meio" }).click();
+  const liberar = await segurarMudanca(page);
+  await botao(page, "Começar atendimento").click();
+  await expect(voo(page)).toHaveCount(1);
+  await page.getByRole("link", { name: "Voltar para a fila" }).click();
+  await expect(titulo(page, "Fila")).toBeVisible();
+  await expect(voo(page)).toHaveCount(0);
+  await page.route("**/chamados", () => undefined);
+  liberar();
+  await page.getByRole("navigation", { name: "Situação" }).getByRole("link", { name: "Em andamento" }).click();
+  await expect(page.locator(`a[href="/ficha/${id}"]`)).toBeVisible();
+});
+
+test("o carimbo que espera acompanha a folha quando ela anda", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await abrirComo(page, "caio", await abrirChamado("Folha andou"));
+  const liberar = await segurarMudanca(page);
+  await botao(page, "Começar atendimento").click();
+  await expect(voo(page)).toHaveCount(1);
+  await page.waitForTimeout(400);
+  const meio = async (alvo: ReturnType<typeof voo>) => {
+    const caixa = (await alvo.boundingBox())!;
+    return caixa.x + caixa.width / 2;
+  };
+  const antes = await meio(carimbo(page));
+  await puxarVia(page);
+  await page.waitForTimeout(900);
+  expect(antes - (await meio(carimbo(page)))).toBeGreaterThan(100);
+  expect(Math.abs((await meio(voo(page))) - (await meio(carimbo(page))))).toBeLessThan(5);
+  liberar();
+  await expect(carimbo(page)).toHaveText("Em andamento");
 });

@@ -14,6 +14,8 @@
   import { telaInicial, type Usuario } from "../lib/rotas";
   import { sessao } from "../lib/sessao.svelte";
 
+  const FECHADO = "Este chamado foi fechado e não recebe comentários.";
+
   let { id, usuario }: { id: number; usuario: Usuario } = $props();
 
   async function buscar() {
@@ -46,13 +48,22 @@
       sessao.venceu();
     } else {
       // O chamado pode ter mudado, ou o comentário ter sido gravado sem a confirmação chegar.
-      consulta.refazer();
+      // Enquanto a conversa não chega, não dá para enviar de novo.
+      const emDia = await consulta.refazer();
+      focarSeFechou();
+      if (falha.status === 0) {
+        const texto = emDia
+          ? "O servidor não confirmou o envio. Confira se ela já aparece na conversa antes de enviar de novo"
+          : "O servidor não confirmou o envio, e a conversa não pôde ser atualizada. Espere a conexão voltar para ver se a mensagem chegou";
+        return { ...falha, texto };
+      }
     }
     return falha;
   }
 
   let campoDaSituacao = $state<HTMLElement>();
   let fraseDeFechado = $state<HTMLElement>();
+  let fraseNaInterna = $state<HTMLElement>();
   let carimbada = $state<Chamado["status"]>();
 
   async function pedirSituacao(status: Chamado["status"]) {
@@ -74,7 +85,7 @@
   // Ao fechar, os botões somem, e o foco que estava neles se perderia.
   async function focarSeFechou() {
     await tick();
-    if (document.activeElement === document.body) fraseDeFechado?.focus();
+    if (document.activeElement === document.body) (fraseNaInterna ?? fraseDeFechado)?.focus({ preventScroll: true });
   }
 
   const daEquipe = $derived(usuario.perfil !== "solicitante");
@@ -116,7 +127,7 @@
     {/if}
     {#if dados}
       <Conversa comentarios={conversaPublica(dados.comentarios)} vazia="Nenhuma resposta ainda." {novo} />
-      {#if fechado}<p class="aviso" tabindex="-1" bind:this={fraseDeFechado}>Este chamado foi fechado e não recebe comentários.</p>{/if}
+      {#if fechado}<p class="aviso" tabindex="-1" bind:this={fraseDeFechado}>{FECHADO}</p>{/if}
       <Resposta
         chamadoId={id}
         usuarioId={usuario.id}
@@ -138,11 +149,14 @@
   {/snippet}
 </Vias>
 
-{#snippet interna()}
+{#snippet interna(brancaCoberta: boolean)}
   <h2>Via interna</h2>
+  <!-- Em tela estreita, os avisos da branca ficam fora da vista. -->
+  {#if brancaCoberta && dados}<Aviso {consulta} />{/if}
   {#if dados}
     <p>A conversa inteira, com o que só a equipe lê.</p>
     <Conversa comentarios={dados.comentarios} vazia="Nada escrito ainda." {novo} />
+    {#if fechado && brancaCoberta}<p class="aviso" tabindex="-1" bind:this={fraseNaInterna}>{FECHADO}</p>{/if}
     <Resposta
       chamadoId={id}
       usuarioId={usuario.id}
@@ -226,7 +240,7 @@
     }
   }
 
-  h2 + p {
+  h2 ~ p:not(.aviso) {
     margin: 6px 0 0;
   }
 

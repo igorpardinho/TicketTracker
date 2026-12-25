@@ -18,47 +18,44 @@
   const id = $props.id();
 
   // O que a pessoa digita é só dela: as atualizações do chamado não mexem aqui.
-  // svelte-ignore state_referenced_locally
-  let texto = $state(rascunhos.ler(usuarioId, chamadoId, via));
-  let enviando = $state(false);
+  const rascunho = $derived(rascunhos.ler(usuarioId, chamadoId, via));
+  const { texto, enviando, erro } = $derived(rascunho);
   let vazio = $state(false);
-  let erro = $state<string | null>(null);
   let enviada = $state(false);
+  let formulario = $state<HTMLFormElement>();
   let campo = $state<HTMLTextAreaElement>();
 
   function mudou(novo: string) {
-    texto = novo;
     vazio = enviada = false;
-    rascunhos.guardar(usuarioId, chamadoId, via, novo);
+    rascunhos.escrever(usuarioId, chamadoId, via, novo);
   }
 
   async function enviar(evento: SubmitEvent) {
     evento.preventDefault();
     if (enviando) return;
-    erro = null;
     enviada = false;
     vazio = !texto.trim();
     if (vazio) return campo?.focus();
 
-    enviando = true;
+    // Se a pessoa sair da ficha durante o envio, as props deixam de valer.
+    const dono = usuarioId;
+    const chamado = chamadoId;
+    const folha = via;
+    rascunhos.comecarEnvio(dono, chamado, folha);
     const falha = await aoEnviar(texto);
-    enviando = false;
-    if (falha) {
-      // Sem resposta, o texto pode ter sido gravado: enviar de novo às cegas o repetiria.
-      erro = falha.status === 0
-        ? "O servidor não confirmou o envio. Confira se ela já aparece na conversa antes de enviar de novo"
-        : falha.texto;
-      return;
-    }
-    mudou("");
+    // Com a sessão vencida, a pessoa vai para a tela de login, que já explica.
+    if (falha) return rascunhos.falhou(dono, chamado, folha, falha.status === 401 ? null : falha.texto);
+    rascunhos.entregue(dono, chamado, folha);
     enviada = true;
-    campo?.focus();
+    // Quem foi escrever na outra via ou ler o começo da conversa continua onde está.
+    const foco = document.activeElement;
+    if (foco === document.body || formulario?.contains(foco)) campo?.focus({ preventScroll: true });
   }
 </script>
 
 <!-- Se fecharem o chamado durante a digitação, o texto continua aqui para ser copiado. -->
 {#if !fechado || texto}
-  <form onsubmit={enviar} novalidate>
+  <form onsubmit={enviar} novalidate bind:this={formulario}>
     <label for={id}>{rotulo}</label>
     <textarea
       {id}

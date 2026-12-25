@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { abrirChamado, botaoEntrar, chamarComo, comSessao, preencher, puxarVia, titulo } from "../ajuda";
+import { abrirChamado, alcancaveis, botaoEntrar, chamarComo, comSessao, preencher, puxarVia, titulo } from "../ajuda";
 
 const branca = (page: Page) => page.getByRole("region", { name: /^(Via do solicitante|Ordem de serviço)$/ });
 const amarela = (page: Page) => page.getByRole("region", { name: "Via interna" });
@@ -14,6 +14,19 @@ async function abrirComo(page: Page, nome: string, id: number) {
   await comSessao(page, nome);
   await page.goto(`/ficha/${id}`);
   await expect(branca(page).getByText("Descrição do teste")).toBeVisible();
+}
+
+// Grava o comentário, mas segura a resposta até o teste liberar. Com `status`, ela chega como falha.
+async function segurarEnvio(page: Page, status?: number) {
+  let liberar = () => {};
+  const liberada = new Promise<void>((pronto) => (liberar = pronto));
+  await page.route("**/comentarios", async (rota) => {
+    if (rota.request().method() !== "POST") return rota.fallback();
+    const response = status ? undefined : await rota.fetch();
+    await liberada;
+    await rota.fulfill(response ? { response } : { status, json: { erro: "Erro interno" } });
+  });
+  return () => liberar();
 }
 
 test("a equipe responde na branca, e a cópia chega à amarela", async ({ page }) => {
@@ -239,4 +252,132 @@ test("responder com a via interna guardada faz a borda dela pular", async ({ pag
   const posicoes = await page.evaluate<number[]>("posicoes");
   expect(Math.max(...posicoes) - posicoes[0]!).toBeGreaterThan(5);
   expect(Math.abs(posicoes.at(-1)! - posicoes[0]!)).toBeLessThan(1);
+});
+
+test("o fim do envio não tira o foco de quem já escreve na outra via", async ({ page }) => {
+  await abrirComo(page, "caio", await abrirChamado("Foco"));
+  await puxarVia(page);
+  const liberar = await segurarEnvio(page);
+  await resposta(page).fill("Vou ver.");
+  await responder(page).click();
+  await anotacao(page).click();
+  await page.keyboard.type("nota ");
+  liberar();
+  await expect(branca(page).getByRole("listitem")).toHaveCount(1);
+  await expect(resposta(page)).toHaveValue("");
+  await page.keyboard.type("interna");
+  await expect(anotacao(page)).toHaveValue("nota interna");
+  await expect(resposta(page)).toHaveValue("");
+});
+
+test("o fim do envio não rola a página de quem foi reler o começo", async ({ page }) => {
+  const id = await abrirChamado("Rolagem");
+  await chamarComo("ana", "post", `/chamados/${id}/comentarios`, { texto: "linha\n".repeat(80) });
+  await abrirComo(page, "caio", id);
+  const liberar = await segurarEnvio(page);
+  await resposta(page).fill("Vou ver.");
+  await responder(page).click();
+  await page.evaluate("scrollTo(0, 0)");
+  liberar();
+  await expect(branca(page).getByRole("listitem")).toHaveCount(2);
+  await expect(resposta(page)).toBeFocused();
+  expect(await page.evaluate<number>("scrollY")).toBe(0);
+});
+
+test("sem confirmação, só dá para reenviar com a conversa já atualizada", async ({ page }) => {
+  await abrirComo(page, "caio", await abrirChamado("Conferir antes"));
+  let liberar = () => {};
+  const liberada = new Promise<void>((pronto) => (liberar = pronto));
+  await page.route("**/comentarios", async (rota) => {
+    if (rota.request().method() === "POST") {
+      await rota.fetch();
+      return rota.abort();
+    }
+    await liberada;
+    await rota.continue();
+  });
+  await resposta(page).fill("Chegou?");
+  await responder(page).click();
+  await page.waitForTimeout(500);
+  await expect(responder(page)).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  liberar();
+  await expect(page.getByRole("alert")).toContainText("Confira se ela já aparece na conversa antes de enviar de novo");
+  await expect(branca(page).getByRole("listitem")).toContainText(["Chegou?"]);
+  await expect(responder(page)).toHaveAttribute("aria-disabled", "false");
+});
+
+test("se nem a conversa puder ser atualizada, o aviso não manda conferir nela", async ({ page }) => {
+  await abrirComo(page, "caio", await abrirChamado("Rede caiu"));
+  await page.route("**/comentarios", (rota) => rota.abort());
+  await resposta(page).fill("Chegou?");
+  await responder(page).click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "O servidor não confirmou o envio, e a conversa não pôde ser atualizada. Espere a conexão voltar para ver se a mensagem chegou",
+  );
+  await expect(resposta(page)).toHaveValue("Chegou?");
+});
+
+test("sair da ficha e voltar durante o envio não deixa repetir", async ({ page }) => {
+  const id = await abrirChamado("Ida e volta");
+  await abrirComo(page, "caio", id);
+  const liberar = await segurarEnvio(page);
+  await resposta(page).fill("Uma vez só.");
+  await responder(page).click();
+  await page.getByRole("link", { name: "Voltar para a fila" }).click();
+  await expect(titulo(page, "Fila")).toBeVisible();
+  await page.goBack();
+  await expect(resposta(page)).toHaveValue("Uma vez só.");
+  await expect(resposta(page)).not.toBeEditable();
+  await expect(responder(page)).toHaveAttribute("aria-disabled", "true");
+  liberar();
+  await expect(resposta(page)).toHaveValue("");
+  await expect(resposta(page)).toBeEditable();
+  await expect(branca(page).getByRole("listitem")).toContainText(["Uma vez só."]);
+  const conversa = await page.request.get(`/chamados/${id}/comentarios`);
+  expect(await conversa.json()).toHaveLength(1);
+});
+
+test("a falha de um envio aparece para quem saiu da ficha e voltou", async ({ page }) => {
+  await abrirComo(page, "caio", await abrirChamado("Falhou longe"));
+  const liberar = await segurarEnvio(page, 500);
+  await resposta(page).fill("Não perca isto.");
+  await responder(page).click();
+  await page.getByRole("link", { name: "Voltar para a fila" }).click();
+  await expect(titulo(page, "Fila")).toBeVisible();
+  const chegou = page.waitForResponse("**/comentarios");
+  liberar();
+  await chegou;
+  await page.goBack();
+  await expect(page.getByRole("alert")).toHaveText("O servidor não conseguiu responder. Tente de novo");
+  await expect(resposta(page)).toHaveValue("Não perca isto.");
+  await expect(resposta(page)).toBeEditable();
+});
+
+test("pelo teclado, se o chamado acabou de fechar, o foco vai para o motivo", async ({ page }) => {
+  const id = await abrirChamado("Foco no motivo", "resolvido");
+  await abrirComo(page, "caio", id);
+  await resposta(page).fill("tarde demais");
+  await chamarComo("renata", "patch", `/chamados/${id}/status`, { status: "fechado" });
+  await responder(page).press("Enter");
+  await expect(page.getByText(FECHADO)).toBeFocused();
+});
+
+test("no celular, quem anota também vê que o chamado fechou ou que a tela está atrasada", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.clock.install();
+  const id = await abrirChamado("Fechou no celular", "resolvido");
+  await abrirComo(page, "caio", id);
+  await puxarVia(page);
+  await anotacao(page).fill("quase pronto");
+  const avisos = alcancaveis(amarela(page), "p");
+  await page.route("**/comentarios", (rota) => rota.abort());
+  await page.clock.runFor(15_000);
+  await expect(avisos.filter({ hasText: "Não foi possível atualizar" })).toBeVisible();
+  await page.unroute("**/comentarios");
+  await chamarComo("renata", "patch", `/chamados/${id}/status`, { status: "fechado" });
+  await page.clock.runFor(15_000);
+  await expect(avisos.filter({ hasText: FECHADO })).toBeVisible();
+  await expect(avisos.filter({ hasText: "Não foi possível atualizar" })).toHaveCount(0);
+  await expect(anotacao(page)).toHaveValue("quase pronto");
 });

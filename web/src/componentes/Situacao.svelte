@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import type { Falha } from "../lib/api";
   import { acoesDaEquipe, type Acao } from "../lib/ficha";
   import { daSituacao, type Chamado, type Situacao } from "../lib/fila";
@@ -15,23 +16,36 @@
 
   const acoes = $derived(acoesDaEquipe(situacao));
 
+  // Tempo para um toque duplo acabar. Nem todo navegador conta os dois toques como um clique duplo.
+  const ESPERA_MS = 500;
+
   let botoes = $state<(HTMLButtonElement | undefined)[]>([]);
   let confirmando = $state<Situacao | null>(null);
+  let pedidaEm = 0;
   let mudando = $state(false);
   let voando = $state<number | null>(null);
   let erro = $state<string | null>(null);
+
+  // Outra pessoa mudou o chamado: a confirmação pedida antes não vale mais.
+  $effect(() => {
+    situacao;
+    confirmando = null;
+  });
 
   async function acionar(acao: Acao, indice: number) {
     if (mudando) return;
     if (acao.confirmar && confirmando !== acao.para) {
       confirmando = acao.para;
+      pedidaEm = performance.now();
       return;
     }
+    if (acao.confirmar && performance.now() - pedidaEm < ESPERA_MS) return;
     confirmando = null;
     erro = null;
     mudando = true;
     const botao = botoes[indice];
-    const voo = botao && campo ? voar(botao, campo) : null;
+    const folha = campo?.closest("section");
+    const voo = botao && campo && folha ? voar(botao, campo, folha) : null;
     if (voo) voando = indice;
     // O carimbo só bate quando os dois chegaram: ele ao campo e a confirmação da API.
     const [{ dados, falha }] = await Promise.all([aoPedir(acao.para), voo?.chegou]);
@@ -42,6 +56,9 @@
     voo?.voltar();
     voando = null;
     mudando = false;
+    // O botão usado pode ter sumido com a mudança, e o foco com ele.
+    await tick();
+    if (document.activeElement === document.body) botoes[0]?.focus({ preventScroll: true });
   }
 
   function desistir(evento: Event) {
