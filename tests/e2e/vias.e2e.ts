@@ -13,16 +13,20 @@ async function abrir(page: Page, { largura = 1280, id = 1 } = {}) {
   await expect(branca(page).getByText("Solicitante", { exact: true })).toBeVisible();
 }
 
-// Espera a folha parar de se mover e devolve onde ela ficou.
+// Espera a folha ficar dez quadros no mesmo lugar e devolve onde ela ficou. Conta quadros dentro da página:
+// duas leituras seguidas daqui podem cair antes de o movimento começar.
 async function parada(page: Page, folha = amarela(page)) {
-  let antes = await folha.boundingBox();
-  await expect.poll(async () => {
-    const agora = await folha.boundingBox();
-    const igual = Math.abs(agora!.x - antes!.x) < 0.1;
-    antes = agora;
-    return igual;
-  }, { intervals: [60] }).toBe(true);
-  return antes!;
+  const nome = await folha.getAttribute("aria-label");
+  await page.evaluate(`(async () => {
+    const folha = document.querySelector("[aria-label='${nome}']");
+    let x = NaN;
+    for (let iguais = 0; iguais < 10; iguais++) {
+      await new Promise(requestAnimationFrame);
+      const agora = folha.getBoundingClientRect().x;
+      if (!(Math.abs(agora - x) < 0.1)) [x, iguais] = [agora, 0];
+    }
+  })()`);
+  return (await folha.boundingBox())!;
 }
 
 // Segura a aba e a leva `dx` pixels para o lado, sem soltar.
