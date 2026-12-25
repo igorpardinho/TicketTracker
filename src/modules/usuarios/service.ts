@@ -1,20 +1,10 @@
 import { asc } from "drizzle-orm";
 import type { Conexao, Db } from "../../db";
+import { duplicado } from "../../db/erros";
 import { usuarios } from "../../db/schema";
+import { EmailEmUsoError } from "./erros";
 
 export type NovoUsuario = Omit<typeof usuarios.$inferInsert, "senhaHash"> & { senha: string };
-
-export class EmailEmUsoError extends Error {
-  constructor() {
-    super("Já existe um usuário com este e-mail");
-  }
-}
-
-export class UsuarioNaoEncontradoError extends Error {
-  constructor() {
-    super("Usuário não encontrado");
-  }
-}
 
 export const camposPublicos = {
   id: usuarios.id,
@@ -39,14 +29,9 @@ export async function inserirUsuario(
       .returning(camposPublicos);
     return usuario!;
   } catch (error) {
-    if (emailDuplicado(error)) throw new EmailEmUsoError();
+    if (duplicado(error)) throw new EmailEmUsoError();
     throw error;
   }
 }
 
 export const listarUsuarios = (db: Db) => db.select(camposPublicos).from(usuarios).orderBy(asc(usuarios.id));
-
-function emailDuplicado(error: unknown) {
-  const causa = error instanceof Error ? error.cause : undefined;
-  return causa instanceof Error && "code" in causa && causa.code === "23505";
-}

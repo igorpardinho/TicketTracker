@@ -1,7 +1,15 @@
 import { and, eq, gt, inArray, lte, ne, or, sql } from "drizzle-orm";
 import type { Conexao, Db } from "../../db";
 import { sessoes, tentativasLogin, usuarios } from "../../db/schema";
-import { camposPublicos, inserirUsuario, type NovoUsuario, UsuarioNaoEncontradoError } from "../usuarios/service";
+import { ContaPropriaError, UsuarioNaoEncontradoError } from "../usuarios/erros";
+import { camposPublicos, inserirUsuario, type NovoUsuario } from "../usuarios/service";
+import {
+  ContaDesativadaError,
+  CredenciaisInvalidasError,
+  NaoAutenticadoError,
+  SenhaAtualIncorretaError,
+  TentativasExcedidasError,
+} from "./erros";
 
 export const DURACAO_SESSAO_SEGUNDOS = 7 * 24 * 60 * 60;
 // Erros aceitos por prazo. O principal é por conta e endereço: errar a senha de alguém não o impede de entrar de outro lugar.
@@ -11,44 +19,6 @@ const MAXIMO_POR_ORIGEM = 30;
 // Quem testa uma conta a partir de muitos endereços.
 const MAXIMO_POR_CONTA = 100;
 const BLOQUEIO_SEGUNDOS = 15 * 60;
-
-export class CredenciaisInvalidasError extends Error {
-  constructor() {
-    super("E-mail ou senha inválidos");
-  }
-}
-
-export class ContaDesativadaError extends Error {
-  constructor() {
-    super("Esta conta está desativada. Procure um administrador");
-  }
-}
-
-export class ContaPropriaError extends Error {}
-
-export class SenhaAtualIncorretaError extends Error {
-  constructor() {
-    super("Senha atual incorreta");
-  }
-}
-
-export class TentativasExcedidasError extends Error {
-  constructor(readonly segundosDeEspera: number) {
-    super("Muitas tentativas. Aguarde alguns minutos e tente de novo");
-  }
-}
-
-export class NaoAutenticadoError extends Error {
-  constructor() {
-    super("Faça login para continuar");
-  }
-}
-
-export class SemPermissaoError extends Error {
-  constructor() {
-    super("Você não tem permissão para esta ação");
-  }
-}
 
 // Verificado quando o e-mail não existe, para o tempo de resposta não revelar quais têm conta.
 const hashFicticio = Bun.password.hash(crypto.randomUUID());

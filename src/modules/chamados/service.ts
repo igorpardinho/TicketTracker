@@ -1,11 +1,12 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { Db } from "../../db";
 import { chamados, usuarios } from "../../db/schema";
-import { ChaveReutilizadaError } from "../idempotencia";
+import { ChaveReutilizadaError } from "../erros";
+import { ChamadoNaoEncontradoError, TransicaoInvalidaError } from "./erros";
 
 type Usuario = Pick<typeof usuarios.$inferSelect, "id" | "perfil">;
 type NovoChamado = Pick<typeof chamados.$inferInsert, "titulo" | "descricao">;
-type Status = typeof chamados.$inferSelect.status;
+export type Status = typeof chamados.$inferSelect.status;
 
 // Para cada status de destino, de quais status se pode chegar nele.
 const ORIGENS: Record<Status, Status[]> = {
@@ -14,18 +15,6 @@ const ORIGENS: Record<Status, Status[]> = {
   resolvido: ["em_andamento"],
   fechado: ["resolvido"],
 };
-
-export class ChamadoNaoEncontradoError extends Error {
-  constructor() {
-    super("Chamado não encontrado");
-  }
-}
-
-export class TransicaoInvalidaError extends Error {
-  constructor(de: Status, para: Status) {
-    super(`Um chamado "${de}" não pode passar para "${para}"`);
-  }
-}
 
 // Solicitante só alcança os próprios chamados; os outros perfis alcançam todos.
 const visiveisPara = (usuario: Usuario) =>

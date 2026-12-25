@@ -1,17 +1,12 @@
 import { and, asc, eq } from "drizzle-orm";
 import type { Conexao, Db } from "../../db";
 import { chamados, comentarios, usuarios } from "../../db/schema";
-import { SemPermissaoError } from "../auth/service";
+import { SemPermissaoError } from "../auth/erros";
 import { buscarChamado } from "../chamados/service";
-import { ChaveReutilizadaError } from "../idempotencia";
+import { ChaveReutilizadaError } from "../erros";
+import { ChamadoFechadoError } from "./erros";
 
 type Autor = Pick<typeof usuarios.$inferSelect, "id" | "nome" | "perfil">;
-
-export class ChamadoFechadoError extends Error {
-  constructor() {
-    super("Um chamado fechado não recebe comentários");
-  }
-}
 
 const campos = {
   id: comentarios.id,

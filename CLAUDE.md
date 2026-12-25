@@ -43,11 +43,12 @@ Estrutura atual:
 - `src/prazo.ts`: `comPrazo`, para não esperar sem limite por um banco que não responde
 - `src/saude.ts`: `/health`, que consulta o banco
 - `src/seguranca.ts`: cabeçalhos de segurança e tamanho máximo das requisições
-- `src/erros.ts`: converte erros de domínio em status HTTP; registre aqui cada erro novo
+- `src/erros.ts`: traduz o tipo de cada erro de domínio em status HTTP; erro novo não mexe nele
 - `src/modules/auth/`: login, sessões e `plugin.ts`, que protege as rotas
 - `src/modules/usuarios/`: cadastro, listagem e rotas de administração de contas
 - `src/modules/model.ts`: schemas comuns aos módulos
-- `src/modules/idempotencia.ts`: o erro de chave de envio reutilizada
+- `src/modules/erros.ts`: `ErroDeDominio`, a base dos erros de cada módulo, que ficam no `erros.ts` dele
+- `src/db/erros.ts`: o que se pode saber de uma consulta que falhou, como o e-mail duplicado
 - `src/modules/chamados/`: abertura, consulta e mudança de status; as transições ficam em `ORIGENS`, no `service.ts`
 - `src/modules/comentarios/`: conversa do chamado
 - `src/demonstracao/`: demonstração pública, por fora do sistema: `app.ts` acha a visita pelo cookie e entrega o pedido ao `createApp` ligado ao banco dela; `visitas.ts` tem as regras e os limites. Nada fora desta pasta a importa. Prefixo de rota novo no sistema entra em `CAMINHOS_DO_SISTEMA`

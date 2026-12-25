@@ -3,7 +3,8 @@ import { createDb } from "../src/db";
 import { loadEnv } from "../src/env";
 import { resumirErro } from "../src/log";
 import { novoUsuarioModel } from "../src/modules/usuarios/model";
-import { criarUsuario, EmailEmUsoError } from "../src/modules/usuarios/service";
+import { EmailEmUsoError } from "../src/modules/usuarios/erros";
+import { criarUsuario } from "../src/modules/usuarios/service";
 
 // Desliga o eco do terminal para a senha não aparecer na tela.
 function perguntarSenha() {
