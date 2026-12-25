@@ -6,6 +6,7 @@
   import { api, pedir } from "../lib/api";
   import { Consulta } from "../lib/consulta.svelte";
   import { contar, daSituacao, enderecoDaFila, filaVazia, filtrar, lerSituacao, SITUACOES } from "../lib/fila";
+  import { memoria } from "../lib/memoria";
   import { navegacao, seguirLink } from "../lib/navegacao.svelte";
 
   // Centenas de fichas de uma vez deixariam a tela pesada.
@@ -22,9 +23,10 @@
 
   const vazia = $derived(contagem && filaVazia(situacao, contagem));
 
-  // A quantidade mostrada vale só para esta situação e busca.
-  let pedidas = $state({ endereco: "", quantas: POR_VEZ });
-  const quantas = $derived(pedidas.endereco === navegacao.endereco ? pedidas.quantas : POR_VEZ);
+  // A quantidade mostrada vale só para esta situação e busca, inclusive ao voltar de um chamado.
+  const PEDIDAS = "fila/pedidas";
+  let pedidas = $state.raw(memoria.ler<{ endereco: string; quantas: number }>(PEDIDAS));
+  const quantas = $derived(pedidas?.endereco === navegacao.endereco ? pedidas.quantas : POR_VEZ);
 
   let campo: HTMLInputElement;
   let divisorias = $state<HTMLElement>();
@@ -41,6 +43,7 @@
   async function mostrarMais() {
     const primeiraNova = quantas;
     pedidas = { endereco: navegacao.endereco, quantas: quantas + POR_VEZ };
+    memoria.guardar(PEDIDAS, pedidas);
     await tick();
     lista?.querySelectorAll("a")[primeiraNova]?.focus();
   }

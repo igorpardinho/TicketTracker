@@ -7,7 +7,7 @@
   import { Consulta } from "../lib/consulta.svelte";
   import { conversaPublica } from "../lib/fila";
   import { dataHora, numero } from "../lib/formato";
-  import { seguirLink } from "../lib/navegacao.svelte";
+  import { seguirVolta } from "../lib/navegacao.svelte";
   import { telaInicial, type Usuario } from "../lib/rotas";
 
   let { id, usuario }: { id: number; usuario: Usuario } = $props();
@@ -32,7 +32,7 @@
 
 <div class={["bloco", { duas: daEquipe && dados }]}>
   <p class="volta">
-    <a href={telaInicial(usuario.perfil)} onclick={seguirLink}>
+    <a href={telaInicial(usuario.perfil)} onclick={seguirVolta}>
       {daEquipe ? "Voltar para a fila" : "Voltar para meus chamados"}
     </a>
   </p>

@@ -53,6 +53,13 @@
     transform: translateY(-7px) rotate(-0.25deg);
   }
 
+  /* A ficha sobe sob o mouse; isto a mantém sob ele na borda de baixo. */
+  a::after {
+    position: absolute;
+    inset: 0 0 -10px;
+    content: "";
+  }
+
   a:focus-visible {
     outline-offset: -8px;
   }

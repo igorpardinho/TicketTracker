@@ -1,4 +1,5 @@
 import { api, pedir } from "./api";
+import { memoria } from "./memoria";
 import type { Usuario } from "./rotas";
 
 class Sessao {
@@ -34,12 +35,14 @@ class Sessao {
   // A API não reconhece mais a sessão.
   venceu() {
     this.#versao += 1;
+    memoria.pertence(null);
     this.usuario = null;
     this.estado = "pronta";
   }
 
   #definir(usuario: Usuario) {
     this.#versao += 1;
+    memoria.pertence(usuario.id);
     this.usuario = usuario;
     this.estado = "pronta";
   }

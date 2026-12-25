@@ -24,14 +24,22 @@
     navegacao.ir(acabouDeEntrar ? destinoSeguro(volta, acabouDeEntrar.perfil) : destino.ir, { trocar: true });
   });
 
-  // Ao trocar de tela, o foco vai para o título novo. Na primeira, fica com o navegador.
+  // O link que a pessoa seguiu desta tela, se ela voltou agora; senão, o título.
+  function focar() {
+    const link = navegacao.linkSeguido;
+    const alvo = link && document.querySelector<HTMLElement>(`main a[href="${CSS.escape(link)}"]`);
+    // A rolagem é da navegação.
+    (alvo || document.querySelector("h1"))?.focus({ preventScroll: true });
+  }
+
+  // Ao trocar de tela, o foco vai para ela. Na primeira, fica com o navegador.
   let primeira = true;
   $effect(() => {
     if (sessao.estado === "sem-conexao") primeira = false;
     if (sessao.estado !== "pronta" || !titulo) return;
     document.title = `${titulo} | TicketTracker`;
-    // Espera a tela nova ser desenhada para achar o título dela.
-    if (!primeira) tick().then(() => document.querySelector("h1")?.focus());
+    // Espera a tela nova ser desenhada.
+    if (!primeira) tick().then(focar);
     primeira = false;
   });
 </script>
@@ -46,18 +54,21 @@
   {#if destino.tela === "entrar"}
     <Entrar />
   {:else if sessao.usuario}
-    <Cabecalho usuario={sessao.usuario} />
-    <main>
-      {#if destino.tela === "fila"}
-        <Fila />
-      {:else if destino.tela === "ficha"}
-        {#key destino.id}
-          <Ficha id={destino.id} usuario={sessao.usuario} />
-        {/key}
-      {:else}
-        <EmBreve {titulo} />
-      {/if}
-    </main>
+    <!-- Outra pessoa pode ter entrado em outra aba: nada do que a primeira via continua. -->
+    {#key sessao.usuario.id}
+      <Cabecalho usuario={sessao.usuario} />
+      <main>
+        {#if destino.tela === "fila"}
+          <Fila />
+        {:else if destino.tela === "ficha"}
+          {#key destino.id}
+            <Ficha id={destino.id} usuario={sessao.usuario} />
+          {/key}
+        {:else}
+          <EmBreve {titulo} />
+        {/if}
+      </main>
+    {/key}
   {/if}
 {/if}
 
