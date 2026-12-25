@@ -11,6 +11,8 @@ type Opcoes = {
 };
 
 const TENTATIVAS = 10;
+// Está em `web/src/telas/Capa.svelte`.
+const FRASE_DA_CAPA = "Entre e mexa à vontade";
 // Fechados para o público: código-fonte, documentação e a limpeza sem segredo.
 const FECHADOS = ["/index.js", "/package.json", "/vercel.json", "/src/app.ts", "/web/index.html", "/openapi", "/demonstracao/limpeza"];
 
@@ -61,7 +63,9 @@ export async function conferir(
   if (!pagina.headers.get("content-security-policy")) throw new Error("A página está sem a política de segurança");
   const script = /<script[^>]+src="([^"]+)"/.exec(await pagina.text())?.[1];
   if (!script) throw new Error("A página não carrega nenhum script");
-  await exigir(`${script} abre`, 200, "GET", script);
+  const codigo = await exigir(`${script} abre`, 200, "GET", script);
+  // O front normal também abriria, mas sem os botões que entram sem senha.
+  if (!(await codigo.text()).includes(FRASE_DA_CAPA)) throw new Error("A página publicada não é a da demonstração");
   for (const caminho of FECHADOS) await exigir(`${caminho} está fechado`, 404, "GET", caminho);
 
   await exigir("entrar como solicitante", 200, "POST", "/demonstracao/entrar", { perfil: "solicitante" });

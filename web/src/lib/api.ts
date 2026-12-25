@@ -4,11 +4,13 @@ import { mensagemDeErro } from "./erros";
 
 const LIMITE_MS = 15_000;
 
-export const api = treaty<App>(location.origin, {
+export const OPCOES = {
   // Sem isto, um texto como "05/12/2026" viraria Date.
   parseDate: false,
   onRequest: () => ({ signal: AbortSignal.timeout(LIMITE_MS) }),
-});
+};
+
+export const api = treaty<App>(location.origin, OPCOES);
 
 // `campos`: os que a API recusou, em um 422. `codigo`: distingue recusas de mesmo status.
 export type Falha = { status: number; texto: string; campos: string[]; codigo: string | null };

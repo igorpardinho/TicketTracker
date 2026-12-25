@@ -116,7 +116,7 @@ jobs:
           bun-version: 1.5.0
       - run: bun install --frozen-lockfile
       - run: npm install --global vercel@69.10.0
-      - run: bun run build
+      - run: bun run build:demonstracao
       - run: bun scripts/empacotar.ts
       - run: bun scripts/preparar-publicacao.ts ensaio
       - name: Sobe e confere

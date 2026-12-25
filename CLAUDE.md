@@ -9,7 +9,7 @@ Gestão de chamados (help desk): API em Bun, Elysia, Drizzle ORM e PostgreSQL; f
 - `bun test tests/env.test.ts`: roda um arquivo; `--watch` repete a cada alteração
 - `bun run test` e `bun run typecheck`: os dois precisam passar antes de cada commit
 - `bun run test:telas`: testa as telas no navegador; precisa passar antes de cada commit que mexa em `web/` ou nas rotas que ela usa
-- `bun run demonstracao`: sobe a demonstração local, com um banco por visita, sem tocar no de desenvolvimento
+- `bun run demonstracao`: sobe a demonstração local, com um banco por visita, sem tocar no de desenvolvimento; as telas vêm de `bun run build:demonstracao`, em `web/dist-demonstracao`
 - `bun run db:generate --name <descricao>` e `bun run db:migrate`: gera e aplica migrations
 
 ## TDD (obrigatório)
@@ -75,6 +75,7 @@ Regras:
 - Um módulo nunca usa `routes.ts` nem `repositorio.ts` de outro.
 - O front importa de `src/` só tipos (`import type`) e chama a API por `pedir(api...)`, em `web/src/lib/api.ts`.
 - Tela que mostra dados da API usa `Consulta` (`web/src/lib/consulta.svelte.ts`), que os mantém em dia. O que muda a visão, como filtro e busca, fica na URL. O que fica em `memoria` some quando a pessoa muda. O que a API confirmou entra na tela por `consulta.mudar`, que descarta consultas mais antigas. Texto ainda não enviado fica em `Rascunhos` (`web/src/lib/rascunhos.ts`), com o dono na chave, junto da chave de idempotência do envio (`envio.ts`). Senha digitada fica só no estado do componente.
+- O que o front tem só para a demonstração, como a `Capa`, entra por `import.meta.env.VITE_DEMONSTRACAO`: a instalação normal não recebe esse código. Os testes ficam em `tests/e2e/demonstracao/`, contra a demonstração real.
 - Movimento feito em código pergunta antes a `comMovimento()` (`web/src/lib/movimento.ts`).
 - Endereço novo no front entra em `web/src/lib/rotas.ts` e em `src/web.ts`, e não pode repetir um da API.
 - Não crie interfaces com uma só implementação nem abstrações para uso futuro.

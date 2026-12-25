@@ -15,7 +15,7 @@ beforeAll(async () => {
   await demo.montar();
   web = await mkdtemp(join(tmpdir(), "conferir-"));
   await Bun.write(join(web, "index.html"), '<!doctype html><script src="/assets/a.js"></script>');
-  await Bun.write(join(web, "assets/a.js"), "1");
+  await Bun.write(join(web, "assets/a.js"), "Entre e mexa à vontade");
   aplicacao = createDemonstracao({
     controle: demo.controle,
     bancos: demo.bancos,
@@ -42,6 +42,11 @@ const comDefeito = (caminho: string, resposta: () => Response): Pedir => (reques
 
 test("aprova uma publicação que funciona", async () => {
   await conferirCom(real);
+});
+
+test("recusa uma publicação com a tela de login comum no lugar da capa", async () => {
+  const comum = comDefeito("/assets/a.js", () => new Response("Não tem conta? Peça a um administrador."));
+  await expect(conferirCom(comum)).rejects.toThrow("A página publicada não é a da demonstração");
 });
 
 test("envia em todos os pedidos os cabeçalhos recebidos", async () => {

@@ -1,13 +1,14 @@
 // Monta em `publicacao/` o que vai para a Vercel: só o código compilado e as telas, nunca os fontes.
-// Precisa de `bun run build` antes e do comando `vercel` instalado. Não publica nada.
+// Precisa de `bun run build:demonstracao` antes e do comando `vercel` instalado. Não publica nada.
 import { cp, mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { $ } from "bun";
 
 const PASTA = "publicacao";
+const TELAS = "web/dist-demonstracao";
 const FUNCAO = join(PASTA, ".vercel/output/functions/index.func");
 
-if (!(await Bun.file("web/dist/index.html").exists())) throw new Error("Rode `bun run build` antes");
+if (!(await Bun.file(`${TELAS}/index.html`).exists())) throw new Error("Rode `bun run build:demonstracao` antes");
 
 await rm(PASTA, { recursive: true, force: true });
 await mkdir(PASTA);
@@ -42,5 +43,5 @@ await $`vercel build --prod --yes`.cwd(PASTA);
 if (!(await Bun.file(join(FUNCAO, "index.js")).exists())) throw new Error("A Vercel não reconheceu o servidor");
 const expostos = await Array.fromAsync(new Bun.Glob("**/*").scan({ cwd: join(PASTA, ".vercel/output/static"), dot: true })).catch(() => []);
 if (expostos.length > 0) throw new Error(`Estes arquivos ficariam públicos: ${expostos.join(", ")}`);
-await cp("web/dist", join(FUNCAO, "web"), { recursive: true });
+await cp(TELAS, join(FUNCAO, "web"), { recursive: true });
 console.log(`Pronto em ${PASTA}/`);

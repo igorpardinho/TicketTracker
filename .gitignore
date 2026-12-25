@@ -421,6 +421,7 @@ FodyWeavers.xsd
 mysql_data/
 # Front compilado e resultados dos testes de tela
 web/dist/
+web/dist-demonstracao/
 publicacao/
 test-results/
 playwright-report/
