@@ -17,6 +17,9 @@ bun run dev
 
 A API sobe em http://localhost:3000, com a documentação em `/openapi`.
 
+### No GitHub Codespaces
+Em **Code → Codespaces**, crie um codespace. Ele instala o Bun, gera o `.env` com uma senha aleatória, sobe o banco e aplica as migrations. Depois, rode `bun run admin:criar` e `bun run dev`.
+
 ## Comandos
 | Comando | O que faz |
 |---|---|
