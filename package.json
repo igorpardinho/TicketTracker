@@ -8,7 +8,8 @@
     "test": "bun test",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "admin:criar": "bun scripts/criar-admin.ts"
   },
   "dependencies": {
     "@elysiajs/openapi": "1.4.17",

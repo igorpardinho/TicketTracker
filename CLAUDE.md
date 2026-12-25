@@ -35,7 +35,8 @@ Estrutura atual:
 - `src/env.ts`: valida as variáveis de ambiente
 - `src/erros.ts`: converte erros de domínio em status HTTP; registre aqui cada erro novo
 - `src/modules/auth/`: login, sessões e `plugin.ts`, que protege as rotas
-- `src/modules/usuarios/`: dados e regras de usuários
+- `src/modules/usuarios/`: cadastro e listagem
+- `scripts/`: tarefas de terminal, como criar o primeiro admin
 - `src/db/schema.ts`: tabelas e enums; `src/db/index.ts`: `createDb(url)`
 - `drizzle/`: migrations geradas
 
