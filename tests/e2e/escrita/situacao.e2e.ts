@@ -107,6 +107,19 @@ test("fechar pede confirmação, que dá para desfazer", async ({ page }) => {
   await expect(carimbo(page)).toHaveText("Resolvido");
 });
 
+test("a atualização automática não desfaz a confirmação pedida", async ({ page }) => {
+  await page.clock.install();
+  await abrirComo(page, "caio", await abrirChamado("Confirmação e atualização", "resolvido"));
+  await botao(page, "Fechar chamado").click();
+  await expect(botao(page, CONFIRMAR)).toBeVisible();
+  const consulta = page.waitForResponse("**/comentarios");
+  await page.clock.runFor(15_000);
+  await (await consulta).finished();
+  // Dá tempo de a tela aplicar a resposta.
+  await page.waitForTimeout(300);
+  await expect(botao(page, CONFIRMAR)).toBeVisible();
+});
+
 test("clique duplo ou Enter segurado não fecham o chamado", async ({ page }) => {
   await abrirComo(page, "caio", await abrirChamado("Sem querer", "resolvido"));
   let mudancas = 0;
