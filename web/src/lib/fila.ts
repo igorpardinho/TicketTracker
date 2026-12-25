@@ -33,11 +33,16 @@ export function contar(chamados: Chamado[]) {
   return contagem;
 }
 
-const simplificar = (texto: string) => texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+// O til solto, tecla de acento no teclado brasileiro, não está entre os sinais do Unicode.
+const simplificar = (texto: string) => texto.normalize("NFD").replace(/[\p{Diacritic}~]/gu, "").toLowerCase();
+
+const palavrasDe = (busca: string) => simplificar(busca).split(/\s+/).filter(Boolean);
+
+export const temBusca = (busca: string) => palavrasDe(busca).length > 0;
 
 // Com busca, olha todas as situações: quem procura nem sempre sabe em qual o chamado está.
 export function filtrar(chamados: Chamado[], { situacao, busca }: { situacao: Situacao; busca: string }) {
-  const palavras = simplificar(busca).split(/\s+/).filter(Boolean);
+  const palavras = palavrasDe(busca);
   if (palavras.length === 0) return chamados.filter((c) => c.status === situacao);
 
   const digitos = /^(?:n[º°]|#)?(\d+)$/.exec(palavras.join(""))?.[1];

@@ -38,8 +38,15 @@
     font-weight: 600;
   }
 
+  /* Acompanha a rolagem, para quem está no fim da tela também ver. */
   .atraso:not(:empty) {
+    position: sticky;
+    top: 0;
+    z-index: 2;
     margin-bottom: 16px;
+    padding: 8px 10px;
+    background: var(--bancada);
+    color: var(--tinta-da-bancada);
   }
 
   div p {

@@ -22,7 +22,7 @@
 
   // A tela é recriada a cada chamado, então o número não muda.
   // svelte-ignore state_referenced_locally
-  const consulta = new Consulta(`ficha/${id}`, buscar);
+  const consulta = new Consulta(`ficha/${id}`, buscar, { pararSeNaoExiste: true });
   $effect(() => consulta.iniciar());
 
   const daEquipe = $derived(usuario.perfil !== "solicitante");
@@ -30,14 +30,15 @@
   const dados = $derived(inexistente ? undefined : consulta.dados);
 </script>
 
-<div class={["bloco", { duas: daEquipe && dados }]}>
+<div class={["bloco", { duas: daEquipe && !inexistente }]}>
   <p class="volta">
     <a href={telaInicial(usuario.perfil)} onclick={seguirVolta}>
       {daEquipe ? "Voltar para a fila" : "Voltar para meus chamados"}
     </a>
   </p>
 
-  <section aria-label={dados && "Via do solicitante"}>
+  <!-- O solicitante não sabe que existe outra via. -->
+  <section aria-label={daEquipe ? "Via do solicitante" : "Ordem de serviço"}>
     <Folha semente={id}>
       <h1 tabindex="-1">Ordem de serviço <span class="numero">nº {numero(id)}</span></h1>
       {#if inexistente}

@@ -14,11 +14,13 @@ export class Consulta<T> {
   #chave: string;
   #buscar: () => Promise<Resultado<T>>;
   #ativa = false;
-  #buscando = false;
+  #emCurso: Promise<void> | null = null;
+  #pararSeNaoExiste: boolean;
 
-  constructor(chave: string, buscar: () => Promise<Resultado<T>>) {
+  constructor(chave: string, buscar: () => Promise<Resultado<T>>, { pararSeNaoExiste = false } = {}) {
     this.#chave = chave;
     this.#buscar = buscar;
+    this.#pararSeNaoExiste = pararSeNaoExiste;
     const guardado = memoria.ler<{ dados: T; em: Date }>(chave);
     this.dados = guardado?.dados;
     this.atualizadaEm = guardado?.em;
@@ -27,8 +29,8 @@ export class Consulta<T> {
   // Para usar em `$effect`: devolve a função que para.
   iniciar() {
     const atualizarSeVisivel = () => {
-      // O que não existe não passa a existir: não adianta insistir.
-      if (!document.hidden && this.falha?.status !== 404) this.atualizar();
+      const desistiu = this.#pararSeNaoExiste && this.falha?.status === 404;
+      if (!document.hidden && !desistiu) this.atualizar();
     };
     this.#ativa = true;
     this.atualizar();
@@ -41,11 +43,14 @@ export class Consulta<T> {
     };
   }
 
-  async atualizar() {
-    if (this.#buscando) return;
-    this.#buscando = true;
+  // Com uma consulta em curso, espera por ela em vez de fazer outra.
+  atualizar() {
+    this.#emCurso ??= this.#consultar().finally(() => (this.#emCurso = null));
+    return this.#emCurso;
+  }
+
+  async #consultar() {
     const { dados, falha } = await this.#buscar();
-    this.#buscando = false;
     // A tela já fechou, e a sessão pode até ser de outra pessoa.
     if (!this.#ativa) return;
     if (falha?.status === 401) return sessao.venceu();

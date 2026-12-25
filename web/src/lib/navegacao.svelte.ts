@@ -24,6 +24,7 @@ class Navegacao {
   linkSeguido: string | null = null;
 
   #entrada: Entrada;
+  #voltando = false;
   // Onde cada entrada estava ao sair dela. Some ao recarregar a página.
   #marcas = new Map<string, { rolagem: number; link: string | null }>();
 
@@ -34,6 +35,7 @@ class Navegacao {
     this.anterior = this.#entrada.anterior;
     history.replaceState(this.#entrada, "");
     addEventListener("popstate", () => {
+      this.#voltando = false;
       this.#marcar(null);
       this.#entrada = lerEntrada() ?? novaEntrada(null);
       const marca = this.#marcas.get(this.#entrada.chave);
@@ -47,7 +49,11 @@ class Navegacao {
     const destino = new URL(endereco, location.origin);
     const outraTela = destino.pathname !== this.caminho;
     if (trocar) {
-      history.replaceState(this.#entrada, "", endereco);
+      try {
+        history.replaceState(this.#entrada, "", endereco);
+      } catch {
+        // O Safari recusa muitas trocas em pouco tempo, como ao digitar na busca. A tela segue sem ela.
+      }
     } else {
       this.#marcar(link);
       this.#entrada = novaEntrada(this.endereco);
@@ -59,8 +65,13 @@ class Navegacao {
 
   // Volta à tela `padrao` como a pessoa a deixou, se ela veio de lá; senão, abre a tela.
   voltar(padrao: string) {
-    if (this.anterior && semParametros(this.anterior) === padrao) history.back();
-    else this.ir(padrao);
+    if (this.#voltando) return;
+    if (this.anterior && semParametros(this.anterior) === padrao) {
+      this.#voltando = true;
+      history.back();
+    } else {
+      this.ir(padrao);
+    }
   }
 
   #marcar(link: string | null) {
@@ -84,22 +95,25 @@ class Navegacao {
 
 export const navegacao = new Navegacao();
 
-const comumNoLink = (evento: MouseEvent) =>
-  evento.button === 0 && !evento.ctrlKey && !evento.metaKey && !evento.shiftKey && !evento.altKey;
-
 type CliqueEmLink = MouseEvent & { currentTarget: HTMLAnchorElement };
+
+// Diz se o clique deve trocar de tela aqui mesmo, e nesse caso impede o navegador de recarregar.
+function assumir(evento: CliqueEmLink) {
+  if (evento.button !== 0 || evento.ctrlKey || evento.metaKey || evento.shiftKey || evento.altKey) return false;
+  evento.preventDefault();
+  // O segundo clique de um clique duplo cairia no que apareceu sob o mouse.
+  return evento.detail <= 1;
+}
 
 // Para o onclick de links internos. Ctrl, Shift e botão do meio continuam abrindo outra aba.
 export function seguirLink(evento: CliqueEmLink) {
-  if (!comumNoLink(evento)) return;
-  evento.preventDefault();
+  if (!assumir(evento)) return;
   const link = evento.currentTarget.pathname + evento.currentTarget.search;
   if (link !== navegacao.endereco) navegacao.ir(link, { link });
 }
 
 // Como `seguirLink`, mas retoma a tela como a pessoa a deixou.
 export function seguirVolta(evento: CliqueEmLink) {
-  if (!comumNoLink(evento)) return;
-  evento.preventDefault();
+  if (!assumir(evento)) return;
   navegacao.voltar(evento.currentTarget.pathname);
 }

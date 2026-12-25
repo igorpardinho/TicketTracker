@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { comSessao, larguraQueSobra, titulo } from "./ajuda";
+import { comSessao, corEm, larguraQueSobra, titulo } from "./ajuda";
 
-const branca = (page: Page) => page.getByRole("region", { name: "Via do solicitante" });
+// O solicitante não sabe que existe outra via, então para ele o nome é outro.
+const branca = (page: Page) => page.getByRole("region", { name: /^(Via do solicitante|Ordem de serviço)$/ });
 const amarela = (page: Page) => page.getByRole("region", { name: "Via interna" });
 
 const PUBLICOS = ["Acontece também pela bandeja de baixo?", "Só na de cima. Pela de baixo sai normal."];
@@ -37,7 +38,7 @@ test("o solicitante recebe só a branca, sem menção à outra", async ({ page }
   await comSessao(page, "ana");
   await page.goto("/ficha/1");
   await expect(branca(page).getByRole("listitem")).toContainText(PUBLICOS);
-  await expect(amarela(page)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: /via/i })).toHaveCount(0);
   const texto = await page.locator("body").innerText();
   expect(texto).not.toMatch(/intern|equipe|rolete/i);
 });
@@ -103,4 +104,33 @@ test("se um dos pedidos falhar ao abrir, explica e deixa tentar de novo", async 
   await page.getByRole("button", { name: "Tentar de novo" }).click();
   await expect(branca(page).getByRole("listitem")).toHaveCount(2);
   await expect(titulo(page, "Ordem de serviço nº 0001")).toBeFocused();
+});
+
+test("uma conversa enorme não desmancha as folhas", async ({ page }) => {
+  await comSessao(page, "caio");
+  await page.route("**/chamados/1/comentarios", async (rota) => {
+    const [modelo] = await (await rota.fetch()).json();
+    await rota.fulfill({ json: [1, 2, 3].map((id) => ({ ...modelo, id, texto: "linha\n".repeat(1000) })) });
+  });
+  await page.goto("/ficha/1");
+  await expect(amarela(page).getByRole("listitem")).toHaveCount(3);
+  const folha = (await amarela(page).boundingBox())!;
+  expect(folha.height).toBeGreaterThan(70_000);
+  await expect.poll(() => corEm(page, folha.x + 10, folha.y + 60)).toBe("255,226,122");
+  expect(await corEm(page, folha.x + 10, folha.y - 25)).toBe("147,168,160");
+});
+
+test("a folha branca não pula quando o chamado chega", async ({ page }) => {
+  await comSessao(page, "caio");
+  let liberar = () => {};
+  const liberada = new Promise<void>((pronto) => (liberar = pronto));
+  await page.route("**/chamados/1", async (rota) => {
+    await liberada;
+    await rota.continue();
+  });
+  await page.goto("/ficha/1");
+  const antes = await titulo(page, "Ordem de serviço nº 0001").boundingBox();
+  liberar();
+  await expect(amarela(page)).toBeVisible();
+  expect((await titulo(page, "Ordem de serviço nº 0001").boundingBox())!.x).toBe(antes!.x);
 });

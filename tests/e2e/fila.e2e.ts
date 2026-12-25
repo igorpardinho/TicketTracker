@@ -6,11 +6,11 @@ const divisoria = (page: Page, nome: string) =>
   page.getByRole("navigation", { name: "Situação" }).getByRole("link", { name: nome });
 const busca = (page: Page) => page.getByRole("searchbox", { name: "Buscar por título, número ou solicitante" });
 
-const chamado = (id: number, titulo = `Chamado de teste ${id}`) => ({
+const chamado = (id: number, titulo = `Chamado de teste ${id}`, status = "aberto") => ({
   id,
   titulo,
   descricao: "Descrição",
-  status: "aberto",
+  status,
   dataCriacao: "2026-12-22T12:14:00.000Z",
   usuario: { id: 1, nome: "Ana" },
 });
@@ -185,4 +185,74 @@ test("cabe em um celular, mesmo com um título enorme sem espaços", async ({ pa
   await expect(fichas(page)).toHaveCount(1);
   expect(await larguraQueSobra(page)).toBeLessThanOrEqual(0);
   await expect(titulo(page, "Fila")).toBeVisible();
+});
+
+test("um acento solto, no meio da digitação, ainda não é uma busca", async ({ page }) => {
+  await page.goto("/fila");
+  await busca(page).fill("´");
+  await expect(divisoria(page, "Abertos 2")).toBeVisible();
+  await expect(page.getByText("em todas as situações")).toHaveCount(0);
+});
+
+test("a busca funciona mesmo se o navegador recusar a troca de endereço", async ({ page }) => {
+  // O Safari recusa quando são muitas em pouco tempo.
+  await page.goto("/fila");
+  await expect(fichas(page)).toHaveCount(2);
+  await page.evaluate(`history.replaceState = () => { throw new DOMException("muitas", "SecurityError") }`);
+  await busca(page).pressSequentially("teclado");
+  await expect(fichas(page)).toHaveCount(1);
+  await expect(busca(page)).toHaveValue("teclado");
+});
+
+test("o aviso de desatualizada aparece mesmo com a fila rolada", async ({ page }) => {
+  await page.clock.install();
+  await page.route("**/chamados", (rota) => rota.fulfill({ json: Array.from({ length: 50 }, (_, i) => chamado(50 - i)) }));
+  await page.goto("/fila");
+  await fichas(page).last().scrollIntoViewIfNeeded();
+  await page.unroute("**/chamados");
+  await page.route("**/chamados", (rota) => rota.abort());
+  await page.clock.runFor(15_000);
+  await expect(page.getByRole("status")).toContainText("Não foi possível atualizar");
+  await expect(page.getByRole("status")).toBeInViewport();
+});
+
+test("tentar de novo durante uma consulta automática mostra que está ocupado", async ({ page }) => {
+  await page.clock.install();
+  await page.route("**/chamados", (rota) => rota.abort());
+  await page.goto("/fila");
+  const tentar = page.getByRole("button", { name: "Tentar de novo" });
+  await expect(tentar).toBeVisible();
+  await page.unroute("**/chamados");
+  const consulta = page.waitForRequest("**/chamados");
+  await page.route("**/chamados", () => undefined);
+  await page.clock.runFor(15_000);
+  await consulta;
+  await tentar.click();
+  await expect(tentar).toHaveAttribute("aria-disabled", "true");
+});
+
+test("um 404 passageiro não faz a fila parar de se atualizar", async ({ page }) => {
+  await page.clock.install();
+  await page.goto("/fila");
+  await expect(fichas(page)).toHaveCount(2);
+  await page.route("**/chamados", (rota) => rota.fulfill({ status: 404, body: "" }));
+  await page.clock.runFor(15_000);
+  await expect(page.getByRole("status")).toContainText("Não foi possível atualizar");
+  await page.unroute("**/chamados");
+  await page.clock.runFor(15_000);
+  await expect(page.getByRole("status")).toBeEmpty();
+});
+
+test("cada situação lembra quantas fichas mostrava", async ({ page }) => {
+  const muitos = Array.from({ length: 240 }, (_, i) => chamado(240 - i, undefined, i % 2 ? "aberto" : "fechado"));
+  await page.route("**/chamados", (rota) => rota.fulfill({ json: muitos }));
+  await page.goto("/fila");
+  await page.getByRole("button", { name: "Mostrar mais" }).click();
+  await divisoria(page, "Fechados").click();
+  await expect(fichas(page)).toHaveCount(50);
+  await page.getByRole("button", { name: "Mostrar mais" }).click();
+  await expect(fichas(page)).toHaveCount(100);
+  await page.goBack();
+  await expect(divisoria(page, "Abertos")).toHaveAttribute("aria-current", "page");
+  await expect(fichas(page)).toHaveCount(100);
 });

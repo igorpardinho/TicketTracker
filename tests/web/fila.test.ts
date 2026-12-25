@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { contar, conversaPublica, enderecoDaFila, filaVazia, filtrar, lerSituacao, type Chamado, type Situacao } from "../../web/src/lib/fila";
+import { contar, conversaPublica, enderecoDaFila, filaVazia,
+  temBusca, filtrar, lerSituacao, type Chamado, type Situacao } from "../../web/src/lib/fila";
 
 const chamado = (id: number, titulo: string, nome: string, status: Situacao): Chamado => ({
   id,
@@ -83,4 +84,9 @@ test("a conversa pública deixa de fora o que é só da equipe, na mesma ordem",
   });
   const conversa = [comentario(1, false), comentario(2, true), comentario(3, false)];
   expect(conversaPublica(conversa).map((c) => c.id)).toEqual([1, 3]);
+});
+
+test("espaços e acentos soltos ainda não são uma busca", () => {
+  for (const nada of ["", "  ", "´", "^", "`", "~ "]) expect(temBusca(nada)).toBe(false);
+  for (const algo of ["a", "é", "4", "#"]) expect(temBusca(algo)).toBe(true);
 });

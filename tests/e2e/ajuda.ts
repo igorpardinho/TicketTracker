@@ -26,3 +26,16 @@ export async function comSessao(page: Page, nome: string) {
 
 export const larguraQueSobra = (page: Page) =>
   page.evaluate<number>("document.documentElement.scrollWidth - innerWidth");
+
+// A cor que aparece de fato em um ponto da janela, em "r,g,b".
+export async function corEm(page: Page, x: number, y: number) {
+  const foto = (await page.screenshot({ clip: { x, y, width: 1, height: 1 } })).toString("base64");
+  return page.evaluate<string>(`(async () => {
+    const imagem = new Image();
+    imagem.src = "data:image/png;base64,${foto}";
+    await imagem.decode();
+    const pincel = document.createElement("canvas").getContext("2d");
+    pincel.drawImage(imagem, 0, 0);
+    return pincel.getImageData(0, 0, 1, 1).data.slice(0, 3).join();
+  })()`);
+}

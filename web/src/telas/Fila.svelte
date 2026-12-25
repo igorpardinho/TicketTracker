@@ -5,7 +5,7 @@
   import Tira from "../componentes/Tira.svelte";
   import { api, pedir } from "../lib/api";
   import { Consulta } from "../lib/consulta.svelte";
-  import { contar, daSituacao, enderecoDaFila, filaVazia, filtrar, lerSituacao, SITUACOES } from "../lib/fila";
+  import { contar, daSituacao, enderecoDaFila, filaVazia, filtrar, lerSituacao, SITUACOES, temBusca } from "../lib/fila";
   import { memoria } from "../lib/memoria";
   import { navegacao, seguirLink } from "../lib/navegacao.svelte";
 
@@ -17,16 +17,16 @@
 
   const situacao = $derived(lerSituacao(navegacao.parametros.get("situacao")));
   const busca = $derived(navegacao.parametros.get("busca") ?? "");
-  const buscando = $derived(busca.trim() !== "");
+  const buscando = $derived(temBusca(busca));
   const contagem = $derived(consulta.dados && contar(consulta.dados));
   const achados = $derived(consulta.dados && filtrar(consulta.dados, { situacao, busca }));
 
   const vazia = $derived(contagem && filaVazia(situacao, contagem));
 
-  // A quantidade mostrada vale só para esta situação e busca, inclusive ao voltar de um chamado.
+  // Cada situação e busca lembra quantas fichas mostrava, inclusive ao voltar de um chamado.
   const PEDIDAS = "fila/pedidas";
-  let pedidas = $state.raw(memoria.ler<{ endereco: string; quantas: number }>(PEDIDAS));
-  const quantas = $derived(pedidas?.endereco === navegacao.endereco ? pedidas.quantas : POR_VEZ);
+  let pedidas = $state.raw(memoria.ler<Record<string, number>>(PEDIDAS) ?? {});
+  const quantas = $derived(pedidas[navegacao.endereco] ?? POR_VEZ);
 
   let campo: HTMLInputElement;
   let divisorias = $state<HTMLElement>();
@@ -42,7 +42,7 @@
 
   async function mostrarMais() {
     const primeiraNova = quantas;
-    pedidas = { endereco: navegacao.endereco, quantas: quantas + POR_VEZ };
+    pedidas = { ...pedidas, [navegacao.endereco]: quantas + POR_VEZ };
     memoria.guardar(PEDIDAS, pedidas);
     await tick();
     lista?.querySelectorAll("a")[primeiraNova]?.focus();

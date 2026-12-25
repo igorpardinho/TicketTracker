@@ -102,3 +102,29 @@ test("se outra pessoa entrar em outra aba, o que estava aberto some", async ({ p
   await expect(page.getByText("Elisa", { exact: true })).toBeVisible();
   await expect(page.getByText("Já troquei o papel")).toHaveCount(0);
 });
+
+test("clique duplo em voltar não abre o chamado que ficou sob o mouse", async ({ page }) => {
+  await comSessao(page, "caio");
+  await filaLonga(page);
+  await page.goto("/fila");
+  await fichas(page).nth(30).click();
+  const link = (await page.getByRole("link", { name: "Voltar para a fila" }).boundingBox())!;
+  await page.mouse.click(link.x + 40, link.y + 10, { clickCount: 2, delay: 60 });
+  await expect(fichas(page)).toHaveCount(50);
+  // Dá tempo de um segundo clique indevido trocar a tela.
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL("/fila");
+});
+
+test("pedir para voltar duas vezes seguidas volta uma tela só", async ({ page }) => {
+  await comSessao(page, "caio");
+  await page.goto("/senha");
+  await page.getByRole("link", { name: "Fila" }).click();
+  await fichas(page).first().click();
+  await page
+    .getByRole("link", { name: "Voltar para a fila" })
+    .evaluate((link: { click(): void }) => [link.click(), link.click()]);
+  await expect(titulo(page, "Fila")).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL("/fila");
+});
