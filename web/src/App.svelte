@@ -4,6 +4,7 @@
   import { navegacao } from "./lib/navegacao.svelte";
   import { destinoSeguro, resolver, tituloDaTela } from "./lib/rotas";
   import { sessao } from "./lib/sessao.svelte";
+  import Canhotos from "./telas/Canhotos.svelte";
   import EmBreve from "./telas/EmBreve.svelte";
   import Entrar from "./telas/Entrar.svelte";
   import Ficha from "./telas/Ficha.svelte";
@@ -60,6 +61,8 @@
       <main>
         {#if destino.tela === "fila"}
           <Fila />
+        {:else if destino.tela === "canhotos"}
+          <Canhotos />
         {:else if destino.tela === "ficha"}
           {#key destino.id}
             <Ficha id={destino.id} usuario={sessao.usuario} />

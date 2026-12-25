@@ -7,9 +7,11 @@ type Entrada = { chave: string; anterior: string | null };
 const lerEntrada = (): Entrada | null => history.state;
 const semParametros = (endereco: string) => endereco.split("?")[0];
 
-// O número do chamado, se a troca for entre a fila e a ficha dele, em qualquer sentido.
+const LISTAS = ["/fila", "/canhotos"];
+
+// O número do chamado, se a troca for entre uma lista e a ficha dele, em qualquer sentido.
 function chamadoEntre(de: string, para: string) {
-  const ficha = de === "/fila" ? para : para === "/fila" ? de : "";
+  const ficha = LISTAS.includes(de) ? para : LISTAS.includes(para) ? de : "";
   return Number(/^\/ficha\/(\d+)$/.exec(ficha)?.[1]) || null;
 }
 
@@ -29,7 +31,7 @@ class Navegacao {
   anterior = $state<string | null>(null);
   // Ao voltar, o link que tinha sido seguido naquela tela.
   linkSeguido: string | null = null;
-  // O chamado que está indo da fila para a ficha, ou voltando.
+  // O chamado que está indo da lista para a ficha, ou voltando.
   emTransicao = $state<number | null>(null);
   // O endereço já mudou, mas a tela ainda não.
   trocando = false;
