@@ -1,0 +1,64 @@
+# TicketTracker
+
+API de gestão de chamados (help desk): Bun, Elysia, Drizzle ORM e PostgreSQL. Instalação no `README.md`.
+
+## Comandos
+- `docker compose up -d --wait`: sobe o banco, exigido por `tests/db.test.ts`
+- `bun run dev`: sobe a API
+- `bun test tests/env.test.ts`: roda um arquivo; `--watch` repete a cada alteração
+- `bun run test` e `bun run typecheck`: os dois precisam passar antes de cada commit
+- `bun run db:generate --name <descricao>` e `bun run db:migrate`: gera e aplica migrations
+
+## TDD (obrigatório)
+Nenhum comportamento novo ou correção de bug entra sem um teste que falhou antes.
+
+1. **Vermelho:** escreva um teste para um único comportamento e rode-o. Ele deve falhar pelo motivo esperado, não por erro de digitação ou import.
+2. **Verde:** escreva o mínimo de código para passar.
+3. **Refatore:** melhore o código com os testes verdes, sem mudar comportamento.
+
+- Bug: primeiro um teste que o reproduza, depois a correção.
+- Não enfraqueça, pule ou apague um teste para ele passar. Se a regra mudou, mude o teste primeiro.
+- Dispensam teste prévio: documentação, configuração e código gerado.
+
+### Como testar
+- Os testes ficam em `tests/`, espelhando `src/`, com nomes em português que descrevem o comportamento.
+- Rotas: use `createApp().handle(new Request(...))`, sem abrir porta. Verifique status e corpo.
+- Banco: use o Postgres real no banco `ticket_tracker_test`, nunca mocks do Drizzle nem o banco de desenvolvimento. Limpe as tabelas em `beforeEach`.
+- Ao criar o segundo arquivo de testes com banco, extraia a preparação de `tests/db.test.ts` para `tests/helpers/`.
+- Em cada rota, cubra o caso de sucesso, entrada inválida e cada regra de negócio que possa rejeitar a operação.
+
+## Arquitetura
+Estrutura atual:
+- `src/index.ts`: ponto de entrada; o único que lê `process.env` em `src/` e abre porta
+- `src/app.ts`: `createApp()` monta a API, sem efeitos colaterais
+- `src/env.ts`: valida as variáveis de ambiente
+- `src/db/schema.ts`: tabelas e enums; `src/db/index.ts`: `createDb(url)`
+- `drizzle/`: migrations geradas
+
+Cada funcionalidade nova vira um módulo em `src/modules/<nome>/`:
+- `routes.ts`: plugin Elysia; só HTTP (validação, status, documentação)
+- `service.ts`: regras de negócio e consultas Drizzle; não importa Elysia
+- `model.ts`: schemas `t.Object` de entrada e saída
+
+Regras:
+- Dependências seguem `routes → service → db`, nunca o inverso.
+- Passe dependências por parâmetro, como em `createApp({ db })` e `chamadosRoutes(db)`. Não crie conexões globais nem ao importar um módulo.
+- Um módulo usa outro pelo `service.ts`, não pelas rotas.
+- Não crie camada de repository, interfaces com uma só implementação nem abstrações para uso futuro.
+
+## Patterns
+- **Rotas:** declare `body`, `params`, `query` e `response` com `t`. A resposta expõe só os campos do `model.ts`, nunca a linha do banco inteira por padrão.
+- **Erros:** o service lança erros de domínio, como `UsuarioComChamadosError`; a camada HTTP os converte em status. Não exponha mensagens do Postgres ao cliente.
+- **Integridade:** garanta unicidade, chaves estrangeiras e enums no banco, não só no código. O código do erro do Postgres fica em `error.cause.code` (`23505` = duplicado).
+- **Tipos:** derive do schema (`typeof chamados.$inferSelect`, `Static`). Evite `any` e `as`.
+- **Datas:** sempre `timestamp` com `withTimezone: true`; na API, ISO 8601 em UTC.
+- **Nomes:** domínio em português (`chamados`, `usuarioId`), termos técnicos em inglês (`service`, `createDb`). Colunas em `snake_case`.
+- **Migrations:** altere `schema.ts` e gere. Nunca edite uma migration já commitada; crie outra.
+- **Drizzle:** fique na versão 0.45.x até a 1.0 ser estável.
+
+## Segurança
+- Segredos só no `.env`. Ao criar uma variável, atualize `src/env.ts` e `.env.example`.
+- Login e permissões ainda não foram definidos. Não os invente nem crie endpoints que dependam deles sem combinar antes.
+
+## Git
+Commits em português no padrão Conventional Commits (`feat:`, `fix:`, `docs:`), cada um com os testes do que altera.
