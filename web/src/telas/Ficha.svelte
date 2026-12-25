@@ -3,9 +3,9 @@
   import Aviso from "../componentes/Aviso.svelte";
   import Carimbo from "../componentes/Carimbo.svelte";
   import Conversa from "../componentes/Conversa.svelte";
-  import Folha from "../componentes/Folha.svelte";
   import Resposta from "../componentes/Resposta.svelte";
   import Situacao from "../componentes/Situacao.svelte";
+  import Vias from "../componentes/Vias.svelte";
   import { api, pedir } from "../lib/api";
   import { Consulta, mudarGuardado } from "../lib/consulta.svelte";
   import { conversaPublica, type Chamado } from "../lib/fila";
@@ -29,12 +29,14 @@
   const consulta = new Consulta(`ficha/${id}`, buscar, { pararSeNaoExiste: true });
   $effect(() => consulta.iniciar());
 
+  let vias = $state<ReturnType<typeof Vias>>();
   let novo = $state<number>();
 
   async function comentar(texto: string, interno: boolean) {
     const { dados: comentario, falha } = await pedir(api.chamados({ id }).comentarios.post({ texto, interno }));
     if (comentario) {
       novo = comentario.id;
+      if (!interno) vias?.pular();
       consulta.mudar(({ chamado, comentarios }) => ({
         chamado,
         // Uma consulta pode ter trazido o comentário antes desta resposta.
@@ -63,6 +65,7 @@
 
   function carimbar(chamado: Chamado) {
     carimbada = chamado.status;
+    vias?.ondular();
     consulta.mudar(({ comentarios }) => ({ chamado, comentarios }));
     mudarGuardado<Chamado[]>("chamados", (fila) => fila.map((c) => (c.id === chamado.id ? chamado : c)));
     focarSeFechou();
@@ -80,66 +83,68 @@
   const fechado = $derived(dados?.chamado.status === "fechado");
 </script>
 
-<div class={["bloco", { duas: daEquipe && !inexistente }]}>
-  <p class="volta">
-    <a href={telaInicial(usuario.perfil)} onclick={seguirVolta}>
-      {daEquipe ? "Voltar para a fila" : "Voltar para meus chamados"}
-    </a>
-  </p>
+<p class="volta">
+  <a href={telaInicial(usuario.perfil)} onclick={seguirVolta}>
+    {daEquipe ? "Voltar para a fila" : "Voltar para meus chamados"}
+  </a>
+</p>
 
-  <!-- O solicitante não sabe que existe outra via. -->
-  <section aria-label={daEquipe ? "Via do solicitante" : "Ordem de serviço"}>
-    <Folha semente={id}>
-      <h1 tabindex="-1">Ordem de serviço <span class="numero">nº {numero(id)}</span></h1>
-      {#if inexistente}
-        <p>Este chamado não existe ou não é seu</p>
-      {:else}
-        <Aviso {consulta} />
-      {/if}
-      {#if dados}
-        {@render campos(dados.chamado)}
-        <Conversa comentarios={conversaPublica(dados.comentarios)} vazia="Nenhuma resposta ainda." {novo} />
-        {#if fechado}<p class="aviso" tabindex="-1" bind:this={fraseDeFechado}>Este chamado foi fechado e não recebe comentários.</p>{/if}
-        <Resposta
-          chamadoId={id}
-          usuarioId={usuario.id}
-          via="branca"
-          rotulo={daEquipe ? `Resposta para ${dados.chamado.usuario.nome}` : "Sua resposta"}
-          textoDoBotao="Responder"
-          {fechado}
-          aoEnviar={(texto) => comentar(texto, false)}
+<!-- O solicitante não sabe que existe outra via. -->
+<Vias
+  semente={id}
+  nomeDaBranca={daEquipe ? "Via do solicitante" : "Ordem de serviço"}
+  anotacoes={dados?.comentarios.filter((c) => c.interno).length ?? 0}
+  amarela={daEquipe && !inexistente ? interna : undefined}
+  bind:this={vias}
+>
+  {#snippet branca()}
+    <h1 tabindex="-1">Ordem de serviço <span class="numero">nº {numero(id)}</span></h1>
+    {#if inexistente}
+      <p>Este chamado não existe ou não é seu</p>
+    {:else}
+      <Aviso {consulta} />
+    {/if}
+    {#if dados}
+      {@render campos(dados.chamado)}
+      <Conversa comentarios={conversaPublica(dados.comentarios)} vazia="Nenhuma resposta ainda." {novo} />
+      {#if fechado}<p class="aviso" tabindex="-1" bind:this={fraseDeFechado}>Este chamado foi fechado e não recebe comentários.</p>{/if}
+      <Resposta
+        chamadoId={id}
+        usuarioId={usuario.id}
+        via="branca"
+        rotulo={daEquipe ? `Resposta para ${dados.chamado.usuario.nome}` : "Sua resposta"}
+        textoDoBotao="Responder"
+        {fechado}
+        aoEnviar={(texto) => comentar(texto, false)}
+      />
+      {#if daEquipe}
+        <Situacao
+          situacao={dados.chamado.status}
+          campo={campoDaSituacao}
+          aoPedir={pedirSituacao}
+          aoCarimbar={carimbar}
         />
-        {#if daEquipe}
-          <Situacao
-            situacao={dados.chamado.status}
-            campo={campoDaSituacao}
-            aoPedir={pedirSituacao}
-            aoCarimbar={carimbar}
-          />
-        {/if}
       {/if}
-    </Folha>
-  </section>
+    {/if}
+  {/snippet}
+</Vias>
 
-  {#if daEquipe && dados}
-    <section aria-label="Via interna">
-      <Folha cor="amarela" semente={id + 1}>
-        <h2>Via interna</h2>
-        <p>A conversa inteira, com o que só a equipe lê.</p>
-        <Conversa comentarios={dados.comentarios} vazia="Nada escrito ainda." {novo} />
-        <Resposta
-          chamadoId={id}
-          usuarioId={usuario.id}
-          via="amarela"
-          rotulo="Anotação para a equipe"
-          textoDoBotao="Anotar"
-          {fechado}
-          aoEnviar={(texto) => comentar(texto, true)}
-        />
-      </Folha>
-    </section>
+{#snippet interna()}
+  <h2>Via interna</h2>
+  {#if dados}
+    <p>A conversa inteira, com o que só a equipe lê.</p>
+    <Conversa comentarios={dados.comentarios} vazia="Nada escrito ainda." {novo} />
+    <Resposta
+      chamadoId={id}
+      usuarioId={usuario.id}
+      via="amarela"
+      rotulo="Anotação para a equipe"
+      textoDoBotao="Anotar"
+      {fechado}
+      aoEnviar={(texto) => comentar(texto, true)}
+    />
   {/if}
-</div>
+{/snippet}
 
 {#snippet campos(chamado: NonNullable<typeof dados>["chamado"])}
   <dl>
@@ -160,33 +165,9 @@
 {/snippet}
 
 <style>
-  .bloco {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 26px;
-    max-width: 560px;
-    margin: 0 auto;
-  }
-
-  section {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  @media (min-width: 900px) {
-    .duas {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 22px;
-      max-width: 1120px;
-    }
-
-    .duas .volta {
-      grid-column: 1 / -1;
-    }
-  }
-
   .volta {
-    margin: 0;
+    max-width: 560px;
+    margin: 0 auto 26px;
   }
 
   .volta a {

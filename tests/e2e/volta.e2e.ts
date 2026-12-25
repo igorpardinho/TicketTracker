@@ -108,6 +108,8 @@ test("clique duplo em voltar não abre o chamado que ficou sob o mouse", async (
   await filaLonga(page);
   await page.goto("/fila");
   await fichas(page).nth(30).click();
+  // Este chamado só existe na fila simulada. A folha se centraliza ao saber disso, e o link vai junto.
+  await expect(page.getByText("Este chamado não existe ou não é seu")).toBeVisible();
   const link = (await page.getByRole("link", { name: "Voltar para a fila" }).boundingBox())!;
   await page.mouse.click(link.x + 40, link.y + 10, { clickCount: 2, delay: 60 });
   await expect(fichas(page)).toHaveCount(50);

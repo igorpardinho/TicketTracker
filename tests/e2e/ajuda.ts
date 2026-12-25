@@ -1,4 +1,4 @@
-import { expect, request, test, type Page } from "@playwright/test";
+import { expect, request, test, type Locator, type Page } from "@playwright/test";
 import type { Situacao } from "../../web/src/lib/fila";
 
 export const SENHA = "senha-de-teste-1";
@@ -64,4 +64,16 @@ export async function abrirChamado(titulo: string, situacao: Situacao = "aberto"
   const { id } = await chamarComo("ana", "post", "/chamados", { titulo, descricao: "Descrição do teste" });
   for (const status of ATE[situacao]) await chamarComo("caio", "patch", `/chamados/${id}/status`, { status });
   return id;
+}
+
+// O Playwright acha por papel até o que está em `inert`, fora do teclado e do leitor de tela. Isto não.
+export const alcancaveis = (folha: Locator, elemento: string) =>
+  folha.locator(`${elemento}:not([inert] ${elemento})`);
+
+export const abaDaVia = (page: Page) => page.getByRole("button", { name: /a via interna/ });
+
+export async function puxarVia(page: Page) {
+  // Perto do alto: a aba tem a altura da folha, e clicar no meio rolaria a página.
+  await abaDaVia(page).click({ position: { x: 20, y: 40 } });
+  await expect(abaDaVia(page)).toHaveAccessibleName("Guardar a via interna");
 }

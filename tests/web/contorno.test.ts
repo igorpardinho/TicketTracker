@@ -43,3 +43,23 @@ test("a borda da borracha é fechada, repetível e sem números inválidos", () 
     expect(contornoDaBorracha({ ...tamanho, semente: 91 })).toBe(d);
   }
 });
+
+test("uma folha parada tem o mesmo contorno, com ou sem os valores do movimento", () => {
+  expect(contornoDaFolha({ ...folha, curva: 0, onda: 0 })).toBe(contornoDaFolha(folha));
+});
+
+test("curva, onda e recorte mudam o contorno sem criar números inválidos", () => {
+  const parada = contornoDaFolha(folha);
+  for (const extra of [{ curva: 18 }, { curva: -20 }, { onda: 6 }, { recorte: 300 }]) {
+    const d = contornoDaFolha({ ...folha, ...extra });
+    expect(d).not.toBe(parada);
+    expect(d).toMatch(/^M.*Z$/);
+    expect(d).not.toMatch(/NaN|Infinity/);
+  }
+  expect(contornoDaFolha({ ...folha, altura: 0, largura: 0, curva: 5, recorte: 300 })).not.toMatch(/NaN|Infinity/);
+});
+
+test("o recorte para o dedo só aparece se couber na folha", () => {
+  expect(contornoDaFolha({ ...folha, recorte: 300 })).toContain("A19 19");
+  expect(contornoDaFolha({ ...folha, altura: 200, recorte: 300 })).not.toContain("A19 19");
+});

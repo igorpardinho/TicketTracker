@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { comSessao, corEm, larguraQueSobra, titulo } from "./ajuda";
+import { comSessao, corEm, larguraQueSobra, puxarVia, titulo } from "./ajuda";
 
 // O solicitante não sabe que existe outra via, então para ele o nome é outro.
 const branca = (page: Page) => page.getByRole("region", { name: /^(Via do solicitante|Ordem de serviço)$/ });
@@ -24,6 +24,7 @@ for (const nome of ["caio", "renata"]) {
     }
     await expect(branca(page).getByRole("listitem")).toContainText(PUBLICOS);
     await expect(branca(page)).not.toContainText("rolete");
+    await puxarVia(page);
     await expect(amarela(page).getByRole("listitem")).toContainText([
       PUBLICOS[0]!,
       INTERNOS[0]!,
@@ -107,12 +108,15 @@ test("se um dos pedidos falhar ao abrir, explica e deixa tentar de novo", async 
 });
 
 test("uma conversa enorme não desmancha as folhas", async ({ page }) => {
+  // Sem o movimento, a folha já está no lugar quando a cor é medida.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await comSessao(page, "caio");
   await page.route("**/chamados/1/comentarios", async (rota) => {
     const [modelo] = await (await rota.fetch()).json();
     await rota.fulfill({ json: [1, 2, 3].map((id) => ({ ...modelo, id, texto: "linha\n".repeat(1000) })) });
   });
   await page.goto("/ficha/1");
+  await puxarVia(page);
   await expect(amarela(page).getByRole("listitem")).toHaveCount(3);
   const folha = (await amarela(page).boundingBox())!;
   expect(folha.height).toBeGreaterThan(70_000);

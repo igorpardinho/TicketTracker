@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { abrirChamado, botaoEntrar, chamarComo, comSessao, preencher, titulo } from "../ajuda";
+import { abrirChamado, botaoEntrar, chamarComo, comSessao, preencher, puxarVia, titulo } from "../ajuda";
 
 const branca = (page: Page) => page.getByRole("region", { name: /^(Via do solicitante|Ordem de serviço)$/ });
 const amarela = (page: Page) => page.getByRole("region", { name: "Via interna" });
@@ -21,15 +21,17 @@ test("a equipe responde na branca, e a cópia chega à amarela", async ({ page }
   await resposta(page).fill("Já estou\nolhando.");
   await responder(page).click();
   await expect(branca(page).getByRole("listitem")).toContainText(["olhando."]);
-  await expect(amarela(page).getByRole("listitem")).toContainText(["olhando."]);
   await expect(resposta(page)).toHaveValue("");
   await expect(resposta(page)).toBeFocused();
   await expect(page.locator("[aria-live]", { hasText: "Resposta enviada" })).toBeVisible();
+  await puxarVia(page);
+  await expect(amarela(page).getByRole("listitem")).toContainText(["olhando."]);
 });
 
 test("a anotação fica só na amarela", async ({ page }) => {
   const id = await abrirChamado("Anotar");
   await abrirComo(page, "caio", id);
+  await puxarVia(page);
   await anotacao(page).fill("Trocar o rolete.");
   await anotar(page).click();
   await expect(amarela(page).getByRole("listitem")).toContainText(["Trocar o rolete."]);
@@ -150,6 +152,7 @@ test("a atualização automática não atrapalha quem digita", async ({ page }) 
 test("o que não foi enviado continua lá ao ir à fila e voltar", async ({ page }) => {
   await abrirComo(page, "caio", await abrirChamado("Rascunho"));
   await resposta(page).fill("resposta pela metade");
+  await puxarVia(page);
   await anotacao(page).fill("anotação pela metade");
   await page.getByRole("link", { name: "Voltar para a fila" }).click();
   await expect(titulo(page, "Fila")).toBeVisible();
@@ -192,7 +195,7 @@ for (const nome of ["caio", "ana"]) {
     await abrirComo(page, nome, await abrirChamado(`Fechado ${nome}`, "fechado"));
     await expect(page.getByText(FECHADO)).toBeVisible();
     await expect(page.getByRole("textbox")).toHaveCount(0);
-    await expect(page.getByRole("main").getByRole("button")).toHaveCount(0);
+    await expect(branca(page).getByRole("button")).toHaveCount(0);
   });
 }
 
@@ -219,4 +222,21 @@ test("enviar para um chamado que acabou de fechar mostra o motivo", async ({ pag
   await expect(page.getByRole("alert")).toHaveText("Um chamado fechado não recebe comentários");
   await expect(page.getByText(FECHADO)).toBeVisible();
   await expect(resposta(page)).toHaveValue("tarde demais");
+});
+
+test("responder com a via interna guardada faz a borda dela pular", async ({ page }) => {
+  await abrirComo(page, "caio", await abrirChamado("Pulo"));
+  await page.evaluate(`(() => {
+    const folha = document.querySelector("[aria-label='Via interna']");
+    window.posicoes = [];
+    const anotar = () => { posicoes.push(folha.getBoundingClientRect().x); requestAnimationFrame(anotar); };
+    anotar();
+  })()`);
+  await resposta(page).fill("Chegou a cópia.");
+  await responder(page).click();
+  await expect(branca(page).getByRole("listitem")).toHaveCount(1);
+  await page.waitForTimeout(900);
+  const posicoes = await page.evaluate<number[]>("posicoes");
+  expect(Math.max(...posicoes) - posicoes[0]!).toBeGreaterThan(5);
+  expect(Math.abs(posicoes.at(-1)! - posicoes[0]!)).toBeLessThan(1);
 });

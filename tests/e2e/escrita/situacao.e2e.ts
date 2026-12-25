@@ -47,7 +47,7 @@ test("a equipe atende um chamado até fechar", async ({ page }) => {
   await botao(page, CONFIRMAR).click();
   await expect(carimbo(page)).toHaveText("Fechado");
   await expect(page.getByText(FECHADO)).toBeVisible();
-  await expect(page.getByRole("main").getByRole("button")).toHaveCount(0);
+  await expect(branca(page).getByRole("button")).toHaveCount(0);
 });
 
 test("o carimbo voa e espera, mas só bate quando a API confirma", async ({ page }) => {

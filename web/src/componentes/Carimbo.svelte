@@ -64,6 +64,11 @@
     }
   }
 
+  /* O texto mais longo, para caber em um celular. */
+  .ficha.em_andamento {
+    font-size: min(1.2rem, 5.2vw);
+  }
+
   .aberto {
     --tinta: var(--carimbo-aberto);
   }
