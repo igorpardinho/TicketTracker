@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { Db } from "../../db";
 import { chamados, usuarios } from "../../db/schema";
+import { ChaveReutilizadaError } from "../idempotencia";
 
 type Usuario = Pick<typeof usuarios.$inferSelect, "id" | "perfil">;
 type NovoChamado = Pick<typeof chamados.$inferInsert, "titulo" | "descricao">;
@@ -52,12 +53,20 @@ export async function buscarChamado(db: Db, usuario: Usuario, id: number) {
   return chamado;
 }
 
-export async function abrirChamado(db: Db, usuario: Usuario, { titulo, descricao }: NovoChamado) {
+// Com a mesma `chave`, devolve o chamado já aberto em vez de abrir outro.
+export async function abrirChamado(db: Db, usuario: Usuario, dados: NovoChamado, chave?: string) {
+  const [titulo, descricao] = [dados.titulo.trim(), dados.descricao.trim()];
+  // O índice único decide entre envios simultâneos: os demais esperam o primeiro e não gravam nada.
   const [criado] = await db
     .insert(chamados)
-    .values({ titulo: titulo.trim(), descricao: descricao.trim(), usuarioId: usuario.id })
+    .values({ titulo, descricao, usuarioId: usuario.id, chaveIdempotencia: chave })
+    .onConflictDoNothing({ target: [chamados.usuarioId, chamados.chaveIdempotencia] })
     .returning({ id: chamados.id });
-  return buscarChamado(db, usuario, criado!.id);
+  if (criado || !chave) return buscarChamado(db, usuario, criado!.id);
+
+  const [original] = await consulta(db).where(and(eq(chamados.usuarioId, usuario.id), eq(chamados.chaveIdempotencia, chave)));
+  if (original?.titulo !== titulo || original.descricao !== descricao) throw new ChaveReutilizadaError();
+  return original;
 }
 
 export async function mudarStatus(db: Db, usuario: Usuario, id: number, status: Status) {

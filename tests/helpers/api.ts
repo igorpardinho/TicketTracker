@@ -14,11 +14,11 @@ export const senhaHash = Bun.password.hash(SENHA, { algorithm: "argon2id", memor
 export function criarCliente(db: Db, cookieSeguro = true) {
   const app = createApp({ db, cookieSeguro, proxyConfiavel: true });
 
-  const pedir = (method: string, path: string, body?: unknown, cookie?: string, origem?: string) =>
+  const pedir = (method: string, path: string, body?: unknown, cookie?: string, origem?: string, chave?: string) =>
     app.handle(
       new Request(`http://localhost${path}`, {
         method,
-        headers: { "content-type": "application/json", ...(cookie && { cookie }), ...(origem && { "x-forwarded-for": origem }) },
+        headers: { "content-type": "application/json", ...(cookie && { cookie }), ...(origem && { "x-forwarded-for": origem }), ...(chave && { "idempotency-key": chave }) },
         body: body === undefined ? undefined : JSON.stringify(body),
       }),
     );

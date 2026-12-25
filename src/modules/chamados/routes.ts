@@ -1,7 +1,7 @@
 import { Elysia, t } from "elysia";
 import type { Db } from "../../db";
 import { autenticacao, TODOS_OS_PERFIS } from "../auth/plugin";
-import { idModel } from "../model";
+import { cabecalhoDeEnvio, idModel } from "../model";
 import { chamadoModel, mudancaDeStatusModel, novoChamadoModel } from "./model";
 import { abrirChamado, buscarChamado, listarChamados, mudarStatus } from "./service";
 
@@ -13,12 +13,13 @@ const paraResposta = <T extends { dataCriacao: Date }>(chamado: T) => ({
 export const chamadosRoutes = (db: Db) =>
   new Elysia({ prefix: "/chamados" })
     .use(autenticacao(db))
-    .post("/", async ({ body, usuario, set }) => {
-      const chamado = await abrirChamado(db, usuario, body);
+    .post("/", async ({ body, headers, usuario, set }) => {
+      const chamado = await abrirChamado(db, usuario, body, headers["idempotency-key"]);
       set.status = 201;
       return paraResposta(chamado);
     }, {
       perfis: ["solicitante"],
+      headers: cabecalhoDeEnvio,
       body: novoChamadoModel,
       response: { 201: chamadoModel },
       detail: { summary: "Abre um chamado (solicitante)" },
