@@ -7,8 +7,9 @@ import type { NovoUsuario } from "../../src/modules/usuarios/service";
 
 export const SENHA = "senha-de-teste-1";
 
-// Argon2 é lento de propósito; um hash por processo mantém os testes rápidos.
-const senhaHash = Bun.password.hash(SENHA);
+// Custo mínimo, só para os testes: o Argon2 padrão é lento de propósito.
+// O custo real é exercitado no cadastro, na troca de senha e no script de admin.
+const senhaHash = Bun.password.hash(SENHA, { algorithm: "argon2id", memoryCost: 8, timeCost: 1 });
 
 export function criarCliente(db: Db, cookieSeguro = true) {
   const app = createApp({ db, cookieSeguro });
