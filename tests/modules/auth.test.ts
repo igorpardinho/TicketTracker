@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
+import { and, eq } from "drizzle-orm";
+import { createApp } from "../../src/app";
 import { sessoes, tentativasLogin } from "../../src/db/schema";
 import { criarCliente, SENHA } from "../helpers/api";
 import { abrirBancoDeTeste } from "../helpers/banco";
@@ -179,4 +181,69 @@ test("trocar a senha exige login e uma senha nova válida", async () => {
   const res = await trocarSenha(SENHA, "1234567", cookie);
   expect(res.status).toBe(422);
   expect(await res.json()).toEqual({ erro: "Dados inválidos", campos: ["novaSenha"] });
+});
+
+const entrarDe = (origem: string, email: string, senha: string) =>
+  api.pedir("POST", "/auth/login", { email, senha }, undefined, origem);
+
+test("quem erra a senha de outra pessoa não a impede de entrar de outro endereço", async () => {
+  await api.entrarComo("admin");
+  for (let i = 0; i < 5; i++) await entrarDe("203.0.113.9", "admin@empresa.com", "errada");
+  expect((await entrarDe("203.0.113.9", "admin@empresa.com", SENHA)).status).toBe(429);
+  expect((await entrarDe("198.51.100.7", "admin@empresa.com", SENHA)).status).toBe(200);
+});
+
+test("vale o endereço que o proxy acrescentou, não o que a pessoa inventou", async () => {
+  await api.entrarComo("admin");
+  for (let i = 0; i < 5; i++) await entrarDe(`10.0.0.${i}, 203.0.113.9`, "admin@empresa.com", "errada");
+  expect((await entrarDe("10.0.0.99, 203.0.113.9", "admin@empresa.com", SENHA)).status).toBe(429);
+});
+
+test("sem proxy confiável, o endereço informado na requisição é ignorado", async () => {
+  const direta = createApp({ db: banco.db, cookieSeguro: true });
+  const tentar = (origem: string) =>
+    direta.handle(new Request("http://localhost/auth/login", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-forwarded-for": origem },
+      body: JSON.stringify({ email: "ninguem@empresa.com", senha: "errada" }),
+    }));
+  for (let i = 0; i < 5; i++) expect((await tentar(`10.0.0.${i}`)).status).toBe(401);
+  expect((await tentar("10.0.0.99")).status).toBe(429);
+});
+
+test("endereços IPv6 da mesma rede contam como um só", async () => {
+  for (let i = 1; i <= 5; i++) await entrarDe(`2001:db8:1:2::${i}`, "ninguem@empresa.com", "errada");
+  expect((await entrarDe("2001:db8:1:2:ffff::1", "ninguem@empresa.com", "errada")).status).toBe(429);
+  expect((await entrarDe("2001:db8:1:3::1", "ninguem@empresa.com", "errada")).status).toBe(401);
+});
+
+const daquiAPouco = () => new Date(Date.now() + 60_000);
+
+test("um endereço tem limite de erros somando todas as contas", async () => {
+  await api.entrarComo("admin");
+  await banco.db.insert(tentativasLogin).values({ email: "", origem: "203.0.113.9", tentativas: 30, expiraEm: daquiAPouco() });
+  const res = await entrarDe("203.0.113.9", "admin@empresa.com", SENHA);
+  expect(res.status).toBe(429);
+  expect(Number(res.headers.get("retry-after"))).toBeWithin(1, 61);
+  expect((await entrarDe("198.51.100.7", "admin@empresa.com", SENHA)).status).toBe(200);
+});
+
+test("uma conta tem limite de erros somando todos os endereços", async () => {
+  await api.entrarComo("admin");
+  await banco.db.insert(tentativasLogin).values({ email: "admin@empresa.com", origem: "", tentativas: 100, expiraEm: daquiAPouco() });
+  expect((await entrarDe("198.51.100.7", "admin@empresa.com", SENHA)).status).toBe(429);
+});
+
+test("insistir depois do bloqueio não aproxima a conta do limite geral", async () => {
+  for (let i = 0; i < 12; i++) await entrarDe("203.0.113.9", "ninguem@empresa.com", "errada");
+  const [conta] = await banco.db.select().from(tentativasLogin)
+    .where(and(eq(tentativasLogin.email, "ninguem@empresa.com"), eq(tentativasLogin.origem, "")));
+  expect(conta!.tentativas).toBe(5);
+});
+
+test("entrar com sucesso não gasta o limite do endereço nem o da conta", async () => {
+  await api.entrarComo("admin");
+  for (let i = 0; i < 3; i++) await entrarDe("203.0.113.9", "admin@empresa.com", SENHA);
+  const restantes = await banco.db.select({ tentativas: tentativasLogin.tentativas }).from(tentativasLogin);
+  expect(restantes.every(({ tentativas }) => tentativas === 0)).toBe(true);
 });

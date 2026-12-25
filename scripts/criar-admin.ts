@@ -1,6 +1,7 @@
 import { getSchemaValidator } from "elysia";
 import { createDb } from "../src/db";
 import { loadEnv } from "../src/env";
+import { resumirErro } from "../src/log";
 import { novoUsuarioModel } from "../src/modules/usuarios/model";
 import { criarUsuario, EmailEmUsoError } from "../src/modules/usuarios/service";
 
@@ -36,8 +37,7 @@ try {
   const usuario = await criarUsuario(db, dados);
   console.log(`Admin criado: ${usuario.email}`);
 } catch (error) {
-  if (!(error instanceof EmailEmUsoError)) throw error;
-  console.error(error.message);
+  console.error(error instanceof EmailEmUsoError ? error.message : resumirErro(error));
   process.exitCode = 1;
 } finally {
   await client.end();

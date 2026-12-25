@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, pgEnum, pgTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
+import { boolean, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 
 export const perfil = pgEnum("perfil", ["solicitante", "atendente", "admin"]);
 export const statusChamado = pgEnum("status_chamado", ["aberto", "em_andamento", "resolvido", "fechado"]);
@@ -45,12 +45,18 @@ export const sessoes = pgTable(
   (t) => [index("sessoes_usuario_id_idx").on(t.usuarioId)],
 );
 
-// Uma linha por e-mail com erros recentes; some quando a pessoa entra ou o prazo vence.
-export const tentativasLogin = pgTable("tentativas_login", {
-  email: text().primaryKey(),
-  tentativas: integer().notNull(),
-  expiraEm: timestamp("expira_em", { withTimezone: true }).notNull(),
-});
+// Erros de senha recentes, por conta e endereço de rede. Vazio quer dizer "todos": sem e-mail, é a soma do endereço;
+// sem origem, a soma da conta. A linha some quando o prazo vence.
+export const tentativasLogin = pgTable(
+  "tentativas_login",
+  {
+    email: text().notNull(),
+    origem: text().notNull().default(""),
+    tentativas: integer().notNull(),
+    expiraEm: timestamp("expira_em", { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.email, t.origem] })],
+);
 
 export const comentarios = pgTable(
   "comentarios",

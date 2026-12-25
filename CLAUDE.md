@@ -35,9 +35,11 @@ Nenhum comportamento novo ou correção de bug entra sem um teste que falhou ant
 ## Arquitetura
 Estrutura atual:
 - `src/index.ts`: ponto de entrada; o único que lê `process.env` em `src/` e abre porta
-- `src/app.ts`: `createApp({ db, cookieSeguro, web? })` monta a API, sem efeitos colaterais; `web` é a pasta do front compilado
+- `src/app.ts`: `createApp({ db, cookieSeguro, documentacao?, proxyConfiavel?, web? })` monta a API, sem efeitos colaterais; `web` é a pasta do front compilado
 - `src/web.ts`: serve o front compilado
 - `src/env.ts`: valida as variáveis de ambiente
+- `src/log.ts`: `resumirErro`, que descreve um erro sem os valores enviados
+- `src/seguranca.ts`: cabeçalhos de segurança e tamanho máximo das requisições
 - `src/erros.ts`: converte erros de domínio em status HTTP; registre aqui cada erro novo
 - `src/modules/auth/`: login, sessões e `plugin.ts`, que protege as rotas
 - `src/modules/usuarios/`: cadastro, listagem e rotas de administração de contas
@@ -84,12 +86,13 @@ O conceito é a ordem de serviço em vias de papel carbono; design em `docs/supe
 - Segredos só no `.env`. Ao criar uma variável, atualize `src/env.ts` e `.env.example`.
 - Só admin cadastra usuários; não existe autocadastro.
 - Sessões ficam no banco, com o hash do token; o token só vai no cookie `HttpOnly`.
-- Toda conferência de senha passa por `conferirSenha` (`auth/service.ts`), que aplica o limite de tentativas por conta.
+- Toda conferência de senha passa por `conferirSenha` (`auth/service.ts`), que limita as tentativas por conta e endereço de rede, por endereço e por conta.
 - Usuários são desativados (`ativo`), não excluídos. Desativar ou redefinir a senha encerra as sessões da pessoa.
 - Admin não altera a própria conta por essas rotas, e o sistema nunca pode ficar sem um admin ativo.
 - Comentários internos nunca chegam ao solicitante. Comentários não são editados nem apagados, e chamado fechado não recebe novos.
 - Toda rota nova declara `perfis: [...]` (de `auth/plugin.ts`) e tem testes para 401 e 403. Rota pública é exceção e precisa ser combinada.
-- Nunca devolva nem registre em log senha, hash ou token.
+- Nunca devolva nem registre em log senha, hash ou token. Todo erro que vai para o log passa por `resumirErro`.
+- `/openapi` carrega um script de fora e fica desligada em produção. A página do front só aceita o que vem do próprio endereço (`POLITICA`, em `src/web.ts`).
 - Solicitante abre chamados e só alcança os próprios (os demais respondem 404). Atendente e admin veem todos e mudam o status. O filtro fica no service (`visiveisPara`); use-o em toda consulta nova de chamados.
 
 ## Git

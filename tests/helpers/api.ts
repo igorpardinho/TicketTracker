@@ -12,13 +12,13 @@ export const SENHA = "senha-de-teste-1";
 export const senhaHash = Bun.password.hash(SENHA, { algorithm: "argon2id", memoryCost: 8, timeCost: 1 });
 
 export function criarCliente(db: Db, cookieSeguro = true) {
-  const app = createApp({ db, cookieSeguro });
+  const app = createApp({ db, cookieSeguro, proxyConfiavel: true });
 
-  const pedir = (method: string, path: string, body?: unknown, cookie?: string) =>
+  const pedir = (method: string, path: string, body?: unknown, cookie?: string, origem?: string) =>
     app.handle(
       new Request(`http://localhost${path}`, {
         method,
-        headers: { "content-type": "application/json", ...(cookie && { cookie }) },
+        headers: { "content-type": "application/json", ...(cookie && { cookie }), ...(origem && { "x-forwarded-for": origem }) },
         body: body === undefined ? undefined : JSON.stringify(body),
       }),
     );

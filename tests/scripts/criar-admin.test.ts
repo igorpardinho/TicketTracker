@@ -11,9 +11,11 @@ beforeAll(async () => {
 afterAll(() => banco?.fechar());
 beforeEach(() => banco.limpar());
 
-async function rodar(...respostas: string[]) {
+const rodar = (...respostas: string[]) => rodarEm(banco.url, ...respostas);
+
+async function rodarEm(url: string, ...respostas: string[]) {
   const processo = Bun.spawn(["bun", "scripts/criar-admin.ts"], {
-    env: { ...process.env, DATABASE_URL: banco.url },
+    env: { ...process.env, DATABASE_URL: url },
     stdin: new Blob([respostas.map((r) => `${r}\n`).join("")]),
     stdout: "pipe",
     stderr: "pipe",
@@ -46,4 +48,12 @@ test("avisa quando o e-mail já existe", async () => {
   const { codigo, texto } = await rodar("Outra", "ana@empresa.com", SENHA);
   expect(codigo).toBe(1);
   expect(texto).toContain("Já existe um usuário com este e-mail");
+});
+
+test("sem banco, explica a falha sem mostrar a senha nem o hash dela", async () => {
+  const { codigo, texto } = await rodarEm("postgres://ninguem@127.0.0.1:1/nada", "Ana", "ana@empresa.com", SENHA);
+  expect(codigo).toBe(1);
+  expect(texto).toContain("ECONNREFUSED");
+  expect(texto).not.toContain(SENHA);
+  expect(texto).not.toContain("$argon2");
 });

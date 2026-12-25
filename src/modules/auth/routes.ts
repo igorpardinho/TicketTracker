@@ -2,14 +2,15 @@ import { Elysia } from "elysia";
 import type { Db } from "../../db";
 import { usuarioModel } from "../usuarios/model";
 import { loginModel, trocaDeSenhaModel } from "./model";
+import type { OrigemDe } from "./origem";
 import { autenticacao, COOKIE_SESSAO, TODOS_OS_PERFIS } from "./plugin";
 import { DURACAO_SESSAO_SEGUNDOS, entrar, sair, trocarSenha } from "./service";
 
-export const authRoutes = (db: Db, cookieSeguro: boolean) =>
+export const authRoutes = (db: Db, cookieSeguro: boolean, origemDe: OrigemDe) =>
   new Elysia({ prefix: "/auth" })
     .use(autenticacao(db))
-    .post("/login", async ({ body, cookie }) => {
-      const { token, usuario } = await entrar(db, body.email, body.senha);
+    .post("/login", async ({ body, cookie, request, server }) => {
+      const { token, usuario } = await entrar(db, { ...body, origem: origemDe({ request, server }) });
       cookie[COOKIE_SESSAO]!.set({
         value: token,
         httpOnly: true,
@@ -30,8 +31,9 @@ export const authRoutes = (db: Db, cookieSeguro: boolean) =>
       sessao.set({ value: "", path: "/", maxAge: 0 });
       set.status = 204;
     }, { detail: { summary: "Encerra a sessão" } })
-    .post("/senha", async ({ body, usuario, tokenDaSessao, set }) => {
-      await trocarSenha(db, { ...body, email: usuario.email, token: tokenDaSessao });
+    .post("/senha", async ({ body, usuario, tokenDaSessao, request, server, set }) => {
+      const origem = origemDe({ request, server });
+      await trocarSenha(db, { ...body, origem, email: usuario.email, token: tokenDaSessao });
       set.status = 204;
     }, {
       perfis: TODOS_OS_PERFIS,

@@ -22,7 +22,7 @@ beforeAll(async () => {
 afterAll(() => rm(raiz, { recursive: true }));
 
 const get = (caminho: string, pasta: string | undefined = web) =>
-  createApp({ db, cookieSeguro: true, web: pasta }).handle(new Request(`http://localhost${caminho}`));
+  createApp({ db, cookieSeguro: true, documentacao: true, web: pasta }).handle(new Request(`http://localhost${caminho}`));
 
 test.each(CAMINHOS)(
   "%s devolve a página do front, sem cache",
@@ -68,4 +68,11 @@ test("o front não aparece na documentação OpenAPI", async () => {
   const { paths } = (await (await get("/openapi/json")).json()) as { paths: Record<string, unknown> };
   expect(Object.keys(paths)).toContain("/health");
   expect(Object.keys(paths).filter((p) => p === "/" || p === "/fila" || p.startsWith("/assets"))).toEqual([]);
+});
+
+test("a página só aceita scripts e conexões do próprio endereço", async () => {
+  const politica = (await get("/")).headers.get("content-security-policy") ?? "";
+  expect(politica).toContain("default-src 'self'");
+  expect(politica).toContain("frame-ancestors 'none'");
+  expect(politica).not.toMatch(/script-src|unsafe-eval|https?:/);
 });
