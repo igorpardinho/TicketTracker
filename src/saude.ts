@@ -6,7 +6,7 @@ import { comPrazo } from "./prazo";
 
 const PRAZO_MS = 2_000;
 
-export function saude(db: Db) {
+export function saude(db: Pick<Db, "execute">) {
   // Quem chega durante uma consulta espera por ela: com o banco mudo, chamadas repetidas ocupariam todas as conexões.
   let emAndamento: Promise<unknown> | undefined;
   const consultarBanco = () =>

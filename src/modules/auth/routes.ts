@@ -3,22 +3,15 @@ import type { Db } from "../../db";
 import { usuarioModel } from "../usuarios/model";
 import { loginModel, trocaDeSenhaModel } from "./model";
 import type { OrigemDe } from "./origem";
-import { autenticacao, COOKIE_SESSAO, TODOS_OS_PERFIS } from "./plugin";
-import { DURACAO_SESSAO_SEGUNDOS, entrar, sair, trocarSenha } from "./service";
+import { autenticacao, COOKIE_SESSAO, gravarSessao, TODOS_OS_PERFIS } from "./plugin";
+import { entrar, sair, trocarSenha } from "./service";
 
 export const authRoutes = (db: Db, cookieSeguro: boolean, origemDe: OrigemDe) =>
   new Elysia({ prefix: "/auth" })
     .use(autenticacao(db))
     .post("/login", async ({ body, cookie, request, server }) => {
       const { token, usuario } = await entrar(db, { ...body, origem: origemDe({ request, server }) });
-      cookie[COOKIE_SESSAO]!.set({
-        value: token,
-        httpOnly: true,
-        secure: cookieSeguro,
-        sameSite: "lax",
-        path: "/",
-        maxAge: DURACAO_SESSAO_SEGUNDOS,
-      });
+      gravarSessao(cookie, token, cookieSeguro);
       return usuario;
     }, {
       body: loginModel,

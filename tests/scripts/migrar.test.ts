@@ -91,7 +91,7 @@ test("com a trava presa, desiste em vez de esperar para sempre", async () => {
   const outra = postgres(url, { max: 1 });
   try {
     await outra`select pg_advisory_lock(${TRAVA})`;
-    await expect(migrar(url, 300)).rejects.toThrow("outra migração");
+    await expect(migrar(url, { esperaMs: 300 })).rejects.toThrow("outra migração");
   } finally {
     await outra.end();
   }
@@ -103,7 +103,7 @@ test("com um servidor que só fecha as conexões, desiste em vez de insistir par
   const endereco = servidor.address();
   if (!endereco || typeof endereco === "string") throw new Error("sem porta");
   try {
-    await expect(migrar(`postgres://ninguem@127.0.0.1:${endereco.port}/nada`, 300)).rejects.toThrow("não respondeu");
+    await expect(migrar(`postgres://ninguem@127.0.0.1:${endereco.port}/nada`, { esperaMs: 300 })).rejects.toThrow("não respondeu");
   } finally {
     servidor.close();
   }

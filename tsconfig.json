@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "scripts", "tests", "drizzle.config.ts", "playwright.config.ts"]
+  "include": ["src", "scripts", "tests", "drizzle.config.ts", "drizzle-demonstracao.config.ts", "playwright.config.ts"]
 }

@@ -9,6 +9,7 @@ Gestão de chamados (help desk): API em Bun, Elysia, Drizzle ORM e PostgreSQL; f
 - `bun test tests/env.test.ts`: roda um arquivo; `--watch` repete a cada alteração
 - `bun run test` e `bun run typecheck`: os dois precisam passar antes de cada commit
 - `bun run test:telas`: testa as telas no navegador; precisa passar antes de cada commit que mexa em `web/` ou nas rotas que ela usa
+- `bun run demonstracao`: sobe a demonstração local, com um banco por visita, sem tocar no de desenvolvimento
 - `bun run db:generate --name <descricao>` e `bun run db:migrate`: gera e aplica migrations
 
 ## TDD (obrigatório)
@@ -48,10 +49,11 @@ Estrutura atual:
 - `src/modules/model.ts`: schemas comuns aos módulos
 - `src/modules/chamados/`: abertura, consulta e mudança de status; as transições ficam em `ORIGENS`, no `service.ts`
 - `src/modules/comentarios/`: conversa do chamado
+- `src/demonstracao/`: demonstração pública, por fora do sistema: `app.ts` acha a visita pelo cookie e entrega o pedido ao `createApp` ligado ao banco dela; `visitas.ts` tem as regras e os limites. Nada fora desta pasta a importa. Prefixo de rota novo no sistema entra em `CAMINHOS_DO_SISTEMA`
 - `scripts/`: tarefas de terminal, como criar o primeiro admin e subir o ambiente de desenvolvimento
 - `web/src/lib/`: rotas, sessão, chamadas à API e desenho das bordas; `componentes/`: peças visuais; `telas/`: uma por endereço
 - `src/db/schema.ts`: tabelas e enums; `src/db/index.ts`: `createDb(url)`; `src/db/migrar.ts`: `migrar(url)`, que aplica as migrations em qualquer ambiente (`drizzle-kit` só as gera)
-- `drizzle/`: migrations geradas
+- `drizzle/`: migrations geradas; `drizzle-demonstracao/`: as do banco de controle da demonstração, geradas com `bunx --bun drizzle-kit generate --config drizzle-demonstracao.config.ts --name <descricao>`
 
 Cada funcionalidade nova vira um módulo em `src/modules/<nome>/`:
 - `routes.ts`: plugin Elysia; só HTTP (validação, status, documentação)
@@ -92,7 +94,7 @@ O conceito é a ordem de serviço em vias de papel carbono; design em `docs/supe
 - Usuários são desativados (`ativo`), não excluídos. Desativar ou redefinir a senha encerra as sessões da pessoa.
 - Admin não altera a própria conta por essas rotas, e o sistema nunca pode ficar sem um admin ativo.
 - Comentários internos nunca chegam ao solicitante. Comentários não são editados nem apagados, e chamado fechado não recebe novos.
-- Toda rota nova declara `perfis: [...]` (de `auth/plugin.ts`) e tem testes para 401 e 403. Rota pública é exceção e precisa ser combinada.
+- Toda rota nova declara `perfis: [...]` (de `auth/plugin.ts`) e tem testes para 401 e 403. Rota pública é exceção e precisa ser combinada; na demonstração, são `POST /demonstracao/entrar` e `GET /demonstracao`.
 - Nunca devolva nem registre em log senha, hash ou token. Todo erro que vai para o log passa por `resumirErro`.
 - `/openapi` carrega um script de fora e fica desligada em produção. A página do front só aceita o que vem do próprio endereço (`POLITICA`, em `src/web.ts`).
 - Solicitante abre chamados e só alcança os próprios (os demais respondem 404). Atendente e admin veem todos e mudam o status. O filtro fica no service (`visiveisPara`); use-o em toda consulta nova de chamados.
