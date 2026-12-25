@@ -2,12 +2,17 @@
   import type { Snippet } from "svelte";
   import { riscoDeCaneta } from "../lib/contorno";
 
-  let { tipo = "button", ocupado = false, aoClicar, children }: {
+  let { tipo = "button", ocupado = false, nome, aoClicar, children }: {
     tipo?: "submit" | "button";
     ocupado?: boolean;
+    // Para o leitor de tela, quando o texto sozinho não diz de quem é a ação. Deve começar pelo texto.
+    nome?: string;
     aoClicar?: () => void;
     children: Snippet;
   } = $props();
+
+  let botao = $state<HTMLButtonElement>();
+  export const focar = () => botao?.focus();
 
   let largura = $state(0);
   let altura = $state(0);
@@ -15,6 +20,7 @@
   let passada = $state(0);
   const riscar = () => (passada += 1);
 
+  // Tecla segurada vale por uma: a repetição cairia no botão que recebe o foco em seguida.
   // Ocupado, o botão não age, mas também não usa `disabled`, que tiraria dele o foco do teclado.
   function clicar(evento: MouseEvent) {
     if (ocupado) evento.preventDefault();
@@ -25,9 +31,12 @@
 <button
   type={tipo}
   aria-disabled={ocupado}
+  aria-label={nome}
   onclick={clicar}
+  onkeydown={(evento) => evento.repeat && evento.key === "Enter" && evento.preventDefault()}
   onpointerenter={(evento) => evento.pointerType === "mouse" && riscar()}
   onfocus={(evento) => evento.currentTarget.matches(":focus-visible") && riscar()}
+  bind:this={botao}
   bind:offsetWidth={largura}
   bind:offsetHeight={altura}
 >
