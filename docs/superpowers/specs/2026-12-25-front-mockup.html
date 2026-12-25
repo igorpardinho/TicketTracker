@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: bordas vivas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bancada: #93a8a0; --branca: #fafcfd; --amarela: #ffe27a;
+  --carbono: #25318a; --impresso: #2f6157; --numerador: #c3202f;
+}
+* { box-sizing: border-box; }
+html { overflow-x: clip; }
+body { margin: 0; min-height: 100vh; overflow-x: clip; background: var(--bancada); color: #14251f; font: 400 16px/1.5 Archivo, "Arial Narrow", Arial, sans-serif; }
+button, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--carbono); outline-offset: 4px; }
+
+.pergunta { max-width: 1100px; margin: 0 auto; padding: 24px 20px 0; display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; justify-content: space-between; }
+.pergunta h1 { margin: 0; font-size: 24px; line-height: 1.2; font-weight: 700; font-stretch: 88%; }
+.escolha { display: flex; flex-wrap: wrap; gap: 14px; }
+
+.palco { max-width: 1160px; margin: 0 auto; padding: 34px 0 72px; }
+.bloco { position: relative; display: grid; margin: 0 auto; will-change: transform; }
+.via { grid-area: 1 / 1; width: var(--p); min-width: 0; position: relative; display: flex; flex-direction: column; padding: 28px 24px 22px; will-change: transform; }
+.branca { z-index: 2; }
+.amarela { z-index: 1; }
+.folha { position: absolute; left: -40px; top: -40px; z-index: -1; pointer-events: none; }
+.via { isolation: isolate; }
+
+.topo { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; color: var(--impresso); }
+.topo h2 { margin: 0; font-size: 21px; font-weight: 700; font-stretch: 80%; }
+.numero { color: var(--numerador); font-size: 25px; font-weight: 600; font-stretch: 78%; font-variant-numeric: tabular-nums; letter-spacing: .04em; white-space: nowrap; }
+.campos { display: grid; grid-template-columns: 1fr 1fr; border: 1.5px solid var(--impresso); border-radius: 5px; margin: 10px 0 0; }
+.campo { padding: 5px 10px 7px; min-width: 0; }
+.campo + .campo { border-left: 1px solid var(--impresso); }
+.campo.linha { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--impresso); }
+.campo dt { font-size: 12.5px; color: var(--impresso); font-stretch: 88%; }
+.campo dd { margin: 0; color: var(--carbono); font-weight: 500; overflow-wrap: anywhere; }
+.titulo dd { font-size: 19px; line-height: 1.25; font-weight: 600; }
+.situacao dd { height: 52px; display: grid; place-items: center; }
+
+.conversa { list-style: none; margin: 14px 0 0; padding: 0; color: var(--carbono); }
+.conversa li { padding: 9px 0; border-bottom: 1px solid rgb(47 97 87 / .35); }
+.conversa b { display: block; font-size: 13.5px; font-weight: 600; font-stretch: 90%; color: var(--impresso); }
+.amarela .copia { opacity: .82; }
+.amarela .anotacao { font-weight: 600; }
+.amarela .anotacao b { color: #5d4300; }
+.novo > span { display: block; animation: escrever .5s cubic-bezier(.3,.6,.3,1) both; }
+@keyframes escrever { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+form { margin-top: auto; padding-top: 14px; }
+form label { display: block; font-size: 13.5px; color: var(--impresso); }
+.amarela form label { color: #5d4300; }
+textarea {
+  display: block; width: 100%; height: 58px; padding: 1px 4px; border: 0; resize: none; color: var(--carbono); font-weight: 500; line-height: 28px; outline-offset: 2px;
+  background:
+    linear-gradient(var(--carbono), var(--carbono)) 0 100% / 0 2px no-repeat,
+    repeating-linear-gradient(transparent 0 27px, rgb(47 97 87 / .55) 27px 28px);
+  transition: background-size .45s cubic-bezier(.2,.7,.2,1);
+}
+textarea:focus { outline: 0; background-size: 100% 2px, auto; }
+.acoes { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 16px; align-items: center; }
+.destino { margin: 16px 0 0; font-size: 12.5px; color: var(--impresso); font-stretch: 88%; }
+.amarela .destino { color: #5d4300; }
+
+/* Botões */
+.caneta, .borracha { position: relative; border: 0; background: none; cursor: pointer; font-weight: 600; isolation: isolate; }
+.caneta { padding: 9px 18px; color: var(--carbono); transition: transform .12s; }
+.caneta svg, .borracha svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: -1; pointer-events: none; }
+.caneta path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-dasharray: 1; }
+.caneta.risca path { animation: riscar .42s cubic-bezier(.45,.1,.3,1) both; }
+.caneta.risca path + path { animation-delay: .1s; }
+@keyframes riscar { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.caneta:active { transform: scale(.96) rotate(-.6deg); }
+.escolha .caneta { color: #10231d; }
+.escolha .caneta[aria-pressed="true"] { font-weight: 800; }
+.escolha .caneta:not([aria-pressed="true"]) path { opacity: .35; }
+
+.borracha { --tinta: #7a3f9c; padding: 11px 20px; color: #fff; font-stretch: 104%; font-weight: 700; transition: transform .22s cubic-bezier(.3,1.7,.5,1); z-index: 4; }
+.borracha .base { fill: color-mix(in srgb, var(--tinta) 62%, #10201b); transform: translateY(5px); transition: transform .12s; }
+.borracha .face { fill: var(--tinta); }
+.borracha .filete { fill: none; stroke: #fff; stroke-opacity: .55; stroke-width: 1.3; }
+.borracha:hover { transform: translateY(-3px) rotate(-1.6deg); }
+.borracha:active { transform: translateY(4px); transition-duration: .06s; }
+.borracha:active .base { transform: translateY(1px); }
+
+.carimbo {
+  display: inline-block; pointer-events: none; padding: 3px 13px 4px; border: 4px solid; border-radius: 7px;
+  font-size: 23px; line-height: 1.2; font-weight: 800; font-stretch: 112%; text-transform: uppercase;
+  color: #2c4bb0; opacity: .86; rotate: -4deg; filter: url(#tinta); mix-blend-mode: multiply;
+}
+.carimbo[data-s="em_andamento"] { color: #7a3f9c; font-size: 19px; }
+.carimbo[data-s="resolvido"] { color: #187447; rotate: -3deg; }
+.carimbo[data-s="fechado"] { color: var(--numerador); rotate: -6deg; }
+.carimbo.bate { animation: bater .16s ease-out both; }
+@keyframes bater { from { scale: 1.12; opacity: .3; } to { scale: 1; opacity: .86; } }
+
+.aba { position: absolute; inset: 0 0 0 auto; width: 44px; border: 0; background: none; touch-action: pan-y; cursor: grab; writing-mode: vertical-rl; text-align: left; padding: 330px 0 0; font-weight: 600; color: #3f2d00; font-size: 15px; }
+.aba:active { cursor: grabbing; }
+.miolo { display: flex; flex-direction: column; flex: 1; padding-right: 30px; }
+.nota { max-width: 66ch; margin: 34px auto 0; padding: 0 20px; }
+@media (max-width: 560px) { .via { padding-inline: 16px; } }
+@media (prefers-reduced-motion: reduce) { *, .novo > span { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="tinta" x="-10%" y="-20%" width="120%" height="140%">
+    <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4" result="r"/>
+    <feDisplacementMap in="SourceGraphic" in2="r" scale="2.2" result="d"/>
+    <feColorMatrix in="r" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -7 4.6" result="m"/>
+    <feComposite in="d" in2="m" operator="in"/>
+  </filter>
+</svg>
+<header class="pergunta">
+  <h1>Quanta vida as bordas devem ter?</h1>
+  <div class="escolha" role="group" aria-label="Intensidade">
+    <button class="caneta" data-i="1">Bem vivas</button>
+    <button class="caneta" data-i="0.35">Mais discretas</button>
+  </div>
+</header>
+<main class="palco">
+  <div class="bloco">
+    <section class="via branca" aria-label="Via do solicitante">
+      <div class="topo"><h2>Ordem de serviço</h2><span class="numero">Nº 0048</span></div>
+      <dl class="campos">
+        <div class="campo"><dt>Solicitante</dt><dd>Marina Duarte</dd></div>
+        <div class="campo"><dt>Aberto em</dt><dd>22/12/2026, 09:14</dd></div>
+        <div class="campo linha titulo"><dt>Problema</dt><dd>Impressora do 2º andar puxa duas folhas</dd></div>
+        <div class="campo linha"><dt>Descrição</dt><dd>Começou ontem. Já troquei o papel e limpei a bandeja, mas ela continua puxando de duas em duas e atola.</dd></div>
+        <div class="campo linha situacao"><dt>Situação</dt><dd><span class="carimbo" data-s="aberto">Aberto</span></dd></div>
+      </dl>
+      <ul class="conversa" id="cb">
+        <li><b>Caio Mendes</b><span>Marina, acontece também pela bandeja de baixo?</span></li>
+        <li><b>Marina Duarte</b><span>Só na de cima. Pela de baixo sai normal.</span></li>
+      </ul>
+      <form id="fb">
+        <label for="tb">Resposta para Marina</label>
+        <textarea id="tb" placeholder="Pode usar a de baixo por hoje"></textarea>
+        <div class="acoes"><button class="caneta">Responder</button><button class="borracha" type="button" id="status"><span>Começar atendimento</span></button></div>
+      </form>
+      <p class="destino">1ª via: solicitante</p>
+    </section>
+    <section class="via amarela" aria-label="Via interna da equipe">
+      <div class="miolo">
+        <div class="topo"><h2>Via interna</h2><span class="numero">Nº 0048</span></div>
+        <p style="margin:6px 0 0;color:#3f2d00">O que é escrito na branca passa para cá. O que é escrito aqui não aparece na branca.</p>
+        <ul class="conversa" id="ca">
+          <li class="copia"><b>Caio Mendes</b><span>Marina, acontece também pela bandeja de baixo?</span></li>
+          <li class="anotacao"><b>Caio Mendes, só para a equipe</b><span>Parece o rolete de tração. É o mesmo defeito da impressora do RH em outubro.</span></li>
+          <li class="copia"><b>Marina Duarte</b><span>Só na de cima. Pela de baixo sai normal.</span></li>
+          <li class="anotacao"><b>Renata Lopes, só para a equipe</b><span>Tem um rolete no armário do 1º andar. Se usar, me avisa para eu repor.</span></li>
+        </ul>
+        <form id="fa">
+          <label for="ta">Anotação para a equipe</label>
+          <textarea id="ta" placeholder="Peguei o rolete, troco hoje à tarde"></textarea>
+          <div class="acoes"><button class="caneta">Anotar</button></div>
+        </form>
+        <p class="destino">2ª via: equipe de atendimento</p>
+      </div>
+      <button class="aba" type="button">Puxar a via interna</button>
+    </section>
+  </div>
+  <p class="nota">Puxe a via amarela rápido e devagar, passe o mouse nos botões, responda com a amarela guardada e bata o carimbo.</p>
+</main>
+<script>
+const $ = (s, r = document) => r.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+const bloco = $(".bloco"), palco = $(".palco"), branca = $(".branca"), amarela = $(".amarela"), miolo = $(".miolo"), aba = $(".aba"), status_ = $("#status"), carimbo = $(".carimbo");
+const calmo = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const NS = "http://www.w3.org/2000/svg";
+const svg = (el, ...classes) => {
+  const s = document.createElementNS(NS, "svg"); s.setAttribute("aria-hidden", "true");
+  const ps = classes.map((c) => { const p = document.createElementNS(NS, "path"); if (c) p.setAttribute("class", c); s.append(p); return p; });
+  el.prepend(s); return [s, ...ps];
+};
+const sorteio = (semente) => () => ((semente = (semente * 16807) % 2147483647) - 1) / 2147483646;
+const mix = (a, b, t) => a + (b - a) * t, n1 = (x) => x.toFixed(1);
+let vida = 1;
+
+/* ---------- Folhas: contorno redesenhado conforme a curva, o canto e a onda ---------- */
+const folhas = [[branca, 11], [amarela, 29]].map(([el, semente]) => {
+  const tela = document.createElement("canvas"); tela.className = "folha"; tela.setAttribute("aria-hidden", "true"); el.prepend(tela);
+  const f = { el, semente, tela, w: 0, h: 0 };
+  new ResizeObserver(() => {
+    const e = Math.min(2, devicePixelRatio || 1); f.w = el.offsetWidth; f.h = el.offsetHeight; f.e = e;
+    tela.width = (f.w + 80) * e; tela.height = (f.h + 80) * e; tela.style.width = f.w + 80 + "px"; tela.style.height = f.h + 80 + "px"; desenhar(f);
+  }).observe(el);
+  return f;
+});
+const mola = (k, atrito) => ({ x: 0, v: 0, alvo: 0, passo() { this.v = (this.v + (this.alvo - this.x) * k) * atrito; this.x += this.v; return Math.abs(this.v) + Math.abs(this.alvo - this.x) > .03; } });
+const curva = mola(.09, .86), onda = mola(.12, .84), canto = mola(.1, .74);
+canto.x = canto.alvo = 16;
+
+function desenhar(f) {
+  const { w, h } = f; if (!w) return;
+  const ehAmarela = f.el === amarela, r = sorteio(f.semente), c = curva.x * (ehAmarela ? 1 : -.45), o = onda.x * (ehAmarela ? .5 : 1);
+  const lado = (t) => c * 4 * t * (1 - t);
+  // Topo: meia-lua de cada furo do picote, com fibras de papel entre elas.
+  const n = Math.round(w / 12), passo = w / n, raio = 3.1;
+  let d = `M0 0`;
+  for (let i = 0; i < n; i++) {
+    const x = i * passo, y1 = (r() - .75) * 5 * vida, y2 = (r() - .75) * 5 * vida, livre = passo - raio * 2;
+    d += `L${n1(x + livre * .3)} ${n1(y1)}L${n1(x + livre * .7)} ${n1(y2)}L${n1(x + livre)} 0A${raio} ${raio} 0 0 0 ${n1(x + passo)} 0`;
+  }
+  // Direita: a amarela tem o recorte para o dedo.
+  const cy = 300, cr = 19;
+  for (let i = 1; i <= 20; i++) {
+    const y = h * i / 20;
+    if (ehAmarela && y > cy - cr && y - h / 20 <= cy - cr) d += `L${n1(w + lado((cy - cr) / h))} ${cy - cr}A${cr} ${cr} 0 0 0 ${n1(w + lado((cy + cr) / h))} ${cy + cr}`;
+    if (ehAmarela && y > cy - cr && y < cy + cr) continue;
+    if (i === 20) break;
+    d += `L${n1(w + lado(i / 20))} ${n1(y)}`;
+  }
+  const k = ehAmarela ? 0 : canto.x;
+  d += `L${w} ${n1(h - k * 1.25)}L${n1(w - k)} ${n1(h + o * .3)}`;
+  d += `C${n1(w * .7)} ${n1(h + o * 1.6 + 2 * vida)} ${n1(w * .3)} ${n1(h - o - 2 * vida)} 0 ${n1(h)}`;
+  for (let i = 19; i > 0; i--) d += `L${n1(lado(i / 20))} ${n1(h * i / 20)}`;
+  d += "Z";
+  const g = f.tela.getContext("2d"), e = f.e;
+  g.setTransform(e, 0, 0, e, 0, 0); g.clearRect(0, 0, w + 80, h + 80); g.translate(40, 40);
+  g.shadowColor = "rgb(20 40 33 / .42)"; g.shadowBlur = 13 * e; g.shadowOffsetX = 2 * e; g.shadowOffsetY = 6 * e;
+  g.fillStyle = ehAmarela ? "#ffe27a" : "#fafcfd"; g.fill(new Path2D(d));
+  g.shadowBlur = 5 * e; g.shadowOffsetX = -1 * e; g.shadowOffsetY = -1 * e; g.fillStyle = "#d3dee2";
+  g.fill(new Path2D(k > 1 ? `M${w} ${n1(h - k * 1.25)}Q${n1(w - k * .55)} ${n1(h - k * 1.15)} ${n1(w - k * 1.12)} ${n1(h - k * 1.2)}Q${n1(w - k * .95)} ${n1(h - k * .5)} ${n1(w - k)} ${n1(h + o * .3)}Z` : ""));
+}
+
+/* ---------- Movimento da via amarela ---------- */
+let p = 0, v = 0, alvo = 0, quadro = 0, arrasto = null, larg = 0, largo = true, xAnt = 0;
+function medir() {
+  const w = Math.min(palco.clientWidth, innerWidth);
+  larg = Math.min(520, w - 76); largo = w >= larg * 2 + 60;
+  bloco.style.setProperty("--p", larg + "px"); bloco.style.width = (largo ? larg : larg + 44) + "px";
+  posicionar();
+}
+function posicionar() {
+  if (largo) {
+    bloco.style.transform = `translateX(${mix(-22, -(larg + 20) / 2, p)}px)`;
+    branca.style.transform = "";
+    amarela.style.transform = `translateX(${mix(44, larg + 20, p)}px) rotate(${mix(.5, 0, p)}deg)`;
+  } else {
+    bloco.style.transform = ""; branca.style.transform = `translateX(${mix(0, -(larg - 34), p)}px)`; amarela.style.transform = "translateX(44px)";
+  }
+}
+function passo() {
+  if (!arrasto) { v = (v + (alvo - p) * .075) * .74; p += v; if (Math.abs(alvo - p) + Math.abs(v) < .0008) { p = alvo; v = 0; } }
+  // A borda atrasa em relação à folha: quanto mais rápido o puxão, maior a curva.
+  const x = p * larg, vel = x - xAnt; xAnt = x;
+  curva.alvo = Math.max(-20, Math.min(20, -vel * 1.5)) * vida;
+  const mexe = [curva.passo(), onda.passo(), canto.passo()].some(Boolean) || arrasto || p !== alvo || v;
+  posicionar(); folhas.forEach(desenhar);
+  quadro = mexe ? requestAnimationFrame(passo) : 0;
+}
+const acordar = () => { if (calmo) { p = alvo; canto.x = canto.alvo; posicionar(); folhas.forEach(desenhar); } else if (!quadro) quadro = requestAnimationFrame(passo); };
+function ir(n) {
+  alvo = n; miolo.inert = n === 0; branca.inert = n === 1 && !largo;
+  aba.textContent = n ? "Guardar a via interna" : "Puxar a via interna";
+  acordar();
+}
+const espiar = (sim) => { canto.alvo = sim && !alvo ? 16 + 34 * vida : 16; acordar(); };
+aba.onpointerenter = aba.onfocus = () => espiar(true);
+aba.onpointerleave = aba.onblur = () => espiar(false);
+aba.onpointerdown = (e) => { aba.setPointerCapture(e.pointerId); arrasto = { x: e.clientX, p, andou: false, ult: p, vel: 0 }; acordar(); };
+aba.onpointermove = (e) => {
+  if (!arrasto) return;
+  const d = largo ? e.clientX - arrasto.x : arrasto.x - e.clientX;
+  if (Math.abs(d) > 5) arrasto.andou = true;
+  if (!arrasto.andou) return;
+  p = Math.min(1, Math.max(0, arrasto.p + d / (largo ? larg / 2 : larg))); arrasto.vel = p - arrasto.ult; arrasto.ult = p;
+  if (calmo) posicionar();
+};
+aba.onpointerup = aba.onpointercancel = () => {
+  const a = arrasto; arrasto = null; if (!a?.andou) return;
+  aba.pulou = true; setTimeout(() => aba.pulou = false); v = a.vel; canto.alvo = 16; ir(p + a.vel * 8 > .5 ? 1 : 0);
+};
+aba.onclick = () => { if (aba.pulou) return; canto.alvo = 16; ir(alvo ? 0 : 1); };
+
+/* ---------- Botões ---------- */
+function riscoDeCaneta(w, h, r, a) {
+  const j = (x) => x + (r() - .5) * 2 * a, q = 7;
+  return `M${n1(j(q + 6))} ${n1(j(0))}Q${n1(w / 2)} ${n1(j(-1))} ${n1(j(w - q))} ${n1(j(0))}Q${n1(j(w + 1))} ${n1(j(0))} ${n1(j(w))} ${n1(j(q))}L${n1(j(w))} ${n1(j(h - q))}Q${n1(j(w))} ${n1(j(h + 1))} ${n1(j(w - q))} ${n1(j(h))}Q${n1(w / 2)} ${n1(j(h + 1))} ${n1(j(q))} ${n1(j(h))}Q${n1(j(-1))} ${n1(j(h))} ${n1(j(0))} ${n1(j(h - q))}L${n1(j(0))} ${n1(j(q))}Q${n1(j(0))} ${n1(j(-1))} ${n1(j(q + 14))} ${n1(j(-1))}`;
+}
+let semente = 7;
+const canetas = $$(".caneta").map((b) => {
+  const [, a, c] = svg(b, "", ""); a.setAttribute("pathLength", 1); c.setAttribute("pathLength", 1);
+  const risca = (animar) => {
+    const r = sorteio(semente += 13), w = b.offsetWidth, h = b.offsetHeight; if (!w) return;
+    a.setAttribute("d", riscoDeCaneta(w, h, r, .6 + 1.5 * vida)); c.setAttribute("d", vida > .5 ? riscoDeCaneta(w, h, r, 2.4) : "");
+    if (animar) { b.classList.remove("risca"); void b.offsetWidth; b.classList.add("risca"); }
+  };
+  b.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && risca(true)); b.addEventListener("focus", () => b.matches(":focus-visible") && risca(true));
+  new ResizeObserver(() => risca(false)).observe(b);
+  return risca;
+});
+const [, base, face, filete] = svg(status_, "base", "face", "filete");
+function borracha() {
+  const w = status_.offsetWidth, h = status_.offsetHeight, r = sorteio(91), a = .5 + 1.3 * vida, pts = [], m = (x, y) => pts.push(`${n1(x + (r() - .5) * 2 * a)} ${n1(y + (r() - .5) * 2 * a)}`);
+  for (let x = 5; x < w - 4; x += 11) m(x, 0); for (let y = 4; y < h - 3; y += 9) m(w, y);
+  for (let x = w - 5; x > 4; x -= 11) m(x, h); for (let y = h - 4; y > 3; y -= 9) m(0, y);
+  const d = `M${pts.join("L")}Z`; base.setAttribute("d", d); face.setAttribute("d", d);
+  filete.setAttribute("d", `M5 5H${w - 5}V${h - 5}H5Z`);
+}
+new ResizeObserver(borracha).observe(status_);
+
+/* ---------- Carimbo: o botão vai até o campo, bate e volta ---------- */
+const passos = {
+  aberto: ["Aberto", "Começar atendimento", "em_andamento", "#7a3f9c"],
+  em_andamento: ["Em andamento", "Marcar como resolvido", "resolvido", "#187447"],
+  resolvido: ["Resolvido", "Fechar chamado", "fechado", "#c3202f"],
+  fechado: ["Fechado", "Recomeçar o mockup", "aberto", "#2c4bb0"],
+};
+let voando = false;
+function marcar(novo) {
+  carimbo.dataset.s = novo; carimbo.textContent = passos[novo][0];
+  carimbo.classList.remove("bate"); void carimbo.offsetWidth; carimbo.classList.add("bate");
+  onda.v += 5 * vida; acordar();
+}
+function preparar(novo) {
+  $("span", status_).textContent = passos[novo][1]; status_.style.setProperty("--tinta", passos[novo][3]);
+  const fim = novo === "fechado";
+  $$("textarea").forEach((t) => { t.disabled = fim; t.placeholder = fim ? "Chamado fechado não recebe comentários" : ""; });
+  $$("form .caneta").forEach((b) => b.hidden = fim);
+}
+status_.onclick = async () => {
+  if (voando) return;
+  const novo = passos[carimbo.dataset.s][2];
+  if (calmo || vida < .5) { marcar(novo); preparar(novo); return; }
+  voando = true;
+  const a = status_.getBoundingClientRect(), b = $(".situacao dd").getBoundingClientRect();
+  const x = b.x + b.width / 2 - a.x - a.width / 2, y = b.y + b.height / 2 - a.y - a.height / 2;
+  await status_.animate([{ transform: "none" }, { transform: `translate(${x}px, ${y - 46}px) rotate(-7deg) scale(1.08)`, offset: .72, easing: "cubic-bezier(.6,0,1,.6)" }, { transform: `translate(${x}px, ${y}px) rotate(-4deg)` }], { duration: 330, easing: "cubic-bezier(.3,.1,.2,1)", fill: "forwards" }).finished;
+  marcar(novo);
+  const volta = status_.animate([{ transform: `translate(${x}px, ${y}px) rotate(-4deg)` }, { transform: `translate(${x}px, ${y - 30}px) rotate(3deg)`, offset: .3 }, { transform: "none" }], { duration: 380, easing: "cubic-bezier(.3,.1,.2,1)" });
+  status_.getAnimations().filter((q) => q !== volta && q instanceof Animation && !(q instanceof CSSTransition)).forEach((q) => q.cancel());
+  await volta.finished; preparar(novo); voando = false;
+};
+
+function escrever(lista, classe, autor, texto) {
+  const li = document.createElement("li"), b = document.createElement("b"), s = document.createElement("span");
+  li.className = "novo " + classe; b.textContent = autor; s.textContent = texto; li.append(b, s); lista.append(li);
+}
+function enviar(form, campo, acao) {
+  form.onsubmit = (e) => { e.preventDefault(); const t = campo.value.trim() || campo.placeholder; if (!t) return campo.focus(); acao(t); campo.value = campo.placeholder = ""; };
+}
+enviar($("#fb"), $("#tb"), (t) => {
+  escrever($("#cb"), "", "Caio Mendes", t); escrever($("#ca"), "copia", "Caio Mendes", t);
+  if (!alvo && !calmo) { v = .075 * vida; acordar(); } // a amarela dá um pulo: a cópia chegou lá
+});
+enviar($("#fa"), $("#ta"), (t) => escrever($("#ca"), "anotacao", "Caio Mendes, só para a equipe", t));
+
+function intensidade(n) {
+  vida = n; $$("[data-i]").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.i === n));
+  canetas.forEach((r) => r(false)); borracha(); folhas.forEach(desenhar);
+}
+$$("[data-i]").forEach((b) => b.onclick = () => intensidade(+b.dataset.i));
+addEventListener("resize", medir); medir(); intensidade(1); ir(0);
+document.fonts?.ready.then(() => { canetas.forEach((r) => r(false)); borracha(); });
+</script>
+</body>
+</html>
