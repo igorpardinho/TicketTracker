@@ -5,6 +5,8 @@ import { mensagemDeErro } from "./erros";
 const LIMITE_MS = 15_000;
 
 export const api = treaty<App>(location.origin, {
+  // Sem isto, um texto como "05/12/2026" viraria Date.
+  parseDate: false,
   onRequest: () => ({ signal: AbortSignal.timeout(LIMITE_MS) }),
 });
 
@@ -12,14 +14,23 @@ export type Falha = { status: number; texto: string };
 
 type Resposta<T> = { data: T; error: { value: unknown } | null; response?: Response };
 
-// Espera a chamada e devolve os dados ou a falha já em texto de tela.
+const semResposta = (): Falha => ({ status: 0, texto: mensagemDeErro(0, null, null) });
+
+// Espera a chamada e devolve os dados ou a falha já em texto de tela. Nunca lança.
 export async function pedir<T>(
   chamada: Promise<Resposta<T>>,
 ): Promise<{ dados: T; falha: null } | { dados: null; falha: Falha }> {
-  const { data, error, response } = await chamada;
+  let resposta: Resposta<T>;
+  try {
+    resposta = await chamada;
+  } catch {
+    // A resposta começou, mas veio cortada ou ilegível.
+    return { dados: null, falha: semResposta() };
+  }
+  const { data, error, response } = resposta;
   if (!error) return { dados: data, falha: null };
   // Sem rede, o Eden devolve um 503 próprio, mas sem `response`.
-  const status = response?.status ?? 0;
-  const espera = response?.headers.get("retry-after") ?? null;
-  return { dados: null, falha: { status, texto: mensagemDeErro(status, error.value, espera) } };
+  if (!response) return { dados: null, falha: semResposta() };
+  const { status, headers } = response;
+  return { dados: null, falha: { status, texto: mensagemDeErro(status, error.value, headers.get("retry-after")) } };
 }

@@ -16,9 +16,11 @@
     if (enviando) return;
     enviando = true;
     erro = null;
-    erro = await sessao.entrar(email, senha);
+    const falha = await sessao.entrar(email, senha);
     enviando = false;
-    if (!erro) return;
+    erro = falha?.texto ?? null;
+    // Só apaga a senha que a API recusou; sem rede, ela pode estar certa.
+    if (falha?.status !== 401) return;
     senha = "";
     await tick();
     campoSenha.focus();

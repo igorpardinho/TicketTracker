@@ -17,13 +17,14 @@ class Sessao {
     else if (this.estado !== "pronta") this.estado = "sem-conexao";
   }
 
-  // Devolve o texto do erro, ou null se deu certo.
+  // Devolve a falha, ou null se deu certo.
   async entrar(email: string, senha: string) {
     const { dados, falha } = await pedir(api.auth.login.post({ email, senha }));
     if (dados) this.#definir(dados);
-    return falha?.texto ?? null;
+    return falha;
   }
 
+  // Devolve o texto do erro, ou null se deu certo.
   async sair() {
     const { falha } = await pedir(api.auth.logout.post());
     if (!falha) this.venceu();

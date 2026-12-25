@@ -121,7 +121,7 @@ test("dois envios seguidos fazem uma requisição só", async ({ page }) => {
   expect(envios).toBe(1);
 });
 
-test("servidor sem resposta no login mostra o erro e deixa tentar de novo", async ({ page }) => {
+test("sem rede no login, mostra o erro e mantém a senha digitada", async ({ page }) => {
   await page.goto("/entrar");
   await page.route("**/auth/login", (rota) => rota.abort());
   await preencher(page, "ana");
@@ -129,8 +129,20 @@ test("servidor sem resposta no login mostra o erro e deixa tentar de novo", asyn
   await expect(page.getByRole("alert")).toHaveText(
     "Sem conexão com o servidor. Verifique a internet e tente de novo",
   );
+  await expect(senha(page)).toHaveValue(SENHA);
   await page.unroute("**/auth/login");
-  await entrar(page, "ana");
+  await botao(page).click();
+  await expect(titulo(page, "Meus chamados")).toBeVisible();
+});
+
+test("resposta cortada no login mostra o erro e libera o botão", async ({ page }) => {
+  await page.goto("/entrar");
+  await page.route("**/auth/login", (rota) => rota.fulfill({ status: 502, contentType: "application/json", body: "" }));
+  await preencher(page, "ana");
+  await botao(page).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(botao(page)).toBeEnabled();
+  await expect(senha(page)).toHaveValue(SENHA);
 });
 
 test("sessão vencida com a tela aberta leva ao login e volta", async ({ page, context }) => {
@@ -174,6 +186,7 @@ test("se não der para sair, a pessoa fica sabendo e continua na tela", async ({
   await page.route("**/auth/logout", (rota) => rota.abort());
   await page.getByRole("button", { name: "Sair" }).click();
   await expect(page.getByRole("alert")).toContainText("Sem conexão com o servidor");
+  await expect(page.getByRole("button", { name: "Sair" })).toBeFocused();
   await expect(titulo(page, "Meus chamados")).toBeVisible();
 });
 
@@ -186,6 +199,49 @@ test("API fora do ar ao abrir: explica e deixa tentar de novo", async ({ page })
   await page.getByRole("button", { name: "Tentar de novo" }).click();
   await expect(titulo(page, "Entrar")).toBeVisible();
   await expect(page).toHaveURL("/entrar?volta=%2Ffila");
+});
+
+test("resposta cortada ao abrir: explica em vez de ficar abrindo para sempre", async ({ page }) => {
+  await page.route("**/auth/eu", (rota) => rota.fulfill({ contentType: "application/json", body: '{"id":1,"no' }));
+  await page.goto("/fila");
+  await expect(titulo(page, "Sem conexão")).toBeVisible();
+});
+
+test("pelo teclado, tentar de novo avisa a falha, mantém o foco e depois segue para o login", async ({ page }) => {
+  await page.route("**/auth/eu", (rota) => rota.abort());
+  await page.goto("/fila");
+  const tentar = page.getByRole("button", { name: "Tentar de novo" });
+  await tentar.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alert")).toHaveText("O servidor ainda não respondeu.");
+  await expect(tentar).toBeFocused();
+  await page.unroute("**/auth/eu");
+  await page.keyboard.press("Enter");
+  await expect(titulo(page, "Entrar")).toBeFocused();
+});
+
+test("o contraste do botão Sair com o fundo é de pelo menos 4,5:1", async ({ page }) => {
+  await page.goto("/");
+  await entrar(page, "ana");
+  const cor = (elemento: string, propriedade: string) =>
+    page.evaluate<string>(`getComputedStyle(${elemento}).${propriedade}`);
+  const luz = (rgb: string) => {
+    const [r, g, b] = rgb.match(/\d+/g)!.map((n) => {
+      const c = Number(n) / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const fundo = luz(await cor("document.body", "backgroundColor"));
+  const texto = luz(await cor("document.querySelector('header button')", "color"));
+  expect((Math.max(fundo, texto) + 0.05) / (Math.min(fundo, texto) + 0.05)).toBeGreaterThanOrEqual(4.5);
+});
+
+test("um nome parecido com data aparece como foi escrito", async ({ page }) => {
+  const usuario = { id: 1, nome: "05/12/2026", email: "x@empresa.com", perfil: "admin", ativo: true };
+  await page.route("**/auth/eu", (rota) => rota.fulfill({ json: usuario }));
+  await page.goto("/fila");
+  await expect(page.getByText("05/12/2026", { exact: true })).toBeVisible();
 });
 
 test("dá para entrar só com o teclado", async ({ page }) => {

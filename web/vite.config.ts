@@ -1,7 +1,7 @@
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "vite";
 
-const api = "http://127.0.0.1:3000";
+const api = `http://127.0.0.1:${process.env.PORT?.trim() || 3000}`;
 
 export default defineConfig({
   root: import.meta.dirname,

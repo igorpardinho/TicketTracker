@@ -14,12 +14,18 @@
   // Cada passada do mouse ou foco pelo teclado risca o contorno de novo, um pouco diferente.
   let passada = $state(0);
   const riscar = () => (passada += 1);
+
+  // Ocupado, o botão não age, mas também não usa `disabled`, que tiraria dele o foco do teclado.
+  function clicar(evento: MouseEvent) {
+    if (ocupado) evento.preventDefault();
+    else aoClicar?.();
+  }
 </script>
 
 <button
   type={tipo}
-  disabled={ocupado}
-  onclick={aoClicar}
+  aria-disabled={ocupado}
+  onclick={clicar}
   onpointerenter={(evento) => evento.pointerType === "mouse" && riscar()}
   onfocus={(evento) => evento.currentTarget.matches(":focus-visible") && riscar()}
   bind:offsetWidth={largura}
@@ -41,7 +47,7 @@
     padding: 9px 18px;
     border: 0;
     background: none;
-    color: var(--carbono);
+    color: var(--tinta-do-botao, var(--carbono));
     font-weight: 600;
     cursor: pointer;
     transition: transform 0.12s;
@@ -51,7 +57,7 @@
     transform: scale(0.96) rotate(-0.6deg);
   }
 
-  button:disabled {
+  button[aria-disabled="true"] {
     cursor: progress;
   }
 

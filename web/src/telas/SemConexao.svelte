@@ -4,11 +4,15 @@
   import { sessao } from "../lib/sessao.svelte";
 
   let tentando = $state(false);
+  let falhou = $state(false);
 
   async function tentar() {
+    if (tentando) return;
     tentando = true;
+    falhou = false;
     await sessao.carregar();
     tentando = false;
+    falhou = sessao.estado === "sem-conexao";
   }
 </script>
 
@@ -16,6 +20,7 @@
   <Folha>
     <h1 tabindex="-1">Sem conexão</h1>
     <p>O servidor não respondeu. Verifique a internet e tente de novo.</p>
+    {#if falhou}<p role="alert">O servidor ainda não respondeu.</p>{/if}
     <BotaoCaneta ocupado={tentando} aoClicar={tentar}>Tentar de novo</BotaoCaneta>
   </Folha>
 </main>

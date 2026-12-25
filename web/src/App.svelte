@@ -25,6 +25,7 @@
   // Ao trocar de tela, o foco vai para o título novo. Na primeira, fica com o navegador.
   let primeira = true;
   $effect(() => {
+    if (sessao.estado === "sem-conexao") primeira = false;
     if (sessao.estado !== "pronta" || !titulo) return;
     document.title = `${titulo} | TicketTracker`;
     // Espera a tela nova ser desenhada para achar o título dela.

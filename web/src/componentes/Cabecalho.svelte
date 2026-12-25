@@ -37,6 +37,8 @@
 
 <style>
   header {
+    /* O azul da caneta não tem contraste suficiente sobre a bancada. */
+    --tinta-do-botao: var(--tinta-da-bancada);
     display: flex;
     flex-wrap: wrap;
     gap: 10px 28px;
