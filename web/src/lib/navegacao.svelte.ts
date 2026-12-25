@@ -29,7 +29,7 @@ class Navegacao {
   endereco = $derived(this.caminho + this.#busca);
   // O endereço de onde a pessoa veio nesta aba.
   anterior = $state<string | null>(null);
-  // Ao voltar, o link que tinha sido seguido naquela tela.
+  // Ao voltar, o link que tinha sido seguido naquela tela. Ao abrir um chamado, o do canhoto dele.
   linkSeguido: string | null = null;
   // O chamado que está indo da lista para a ficha, ou voltando.
   emTransicao = $state<number | null>(null);
@@ -61,7 +61,11 @@ class Navegacao {
   }
 
   // `trocar` substitui o endereço atual, para o Voltar não cair em um redirecionamento.
-  ir(endereco: string, { trocar = false, link = null }: { trocar?: boolean; link?: string | null } = {}) {
+  // `chamado` vai junto na transição e recebe o foco na lista de destino.
+  ir(
+    endereco: string,
+    { trocar = false, link = null, chamado }: { trocar?: boolean; link?: string | null; chamado?: number } = {},
+  ) {
     const destino = new URL(endereco, location.origin);
     const outraTela = destino.pathname !== this.caminho;
     if (trocar) {
@@ -75,7 +79,7 @@ class Navegacao {
       this.#entrada = novaEntrada(this.endereco);
       history.pushState(this.#entrada, "", endereco);
     }
-    this.#trocar(destino, null, outraTela || !trocar ? 0 : null, true);
+    this.#trocar(destino, chamado ? `/ficha/${chamado}` : null, outraTela || !trocar ? 0 : null, true, chamado);
   }
 
   // Volta à tela `padrao` como a pessoa a deixou, se ela veio de lá; senão, abre a tela.
@@ -95,10 +99,16 @@ class Navegacao {
     this.#marcas.set(chave, { rolagem: scrollY, link: link ?? this.#marcas.get(chave)?.link ?? null });
   }
 
-  async #trocar({ pathname, search }: URL, link: string | null, rolagem: number | null, animar: boolean) {
+  async #trocar(
+    { pathname, search }: URL,
+    link: string | null,
+    rolagem: number | null,
+    animar: boolean,
+    levado?: number,
+  ) {
     const troca = ++this.#troca;
     const { anterior } = this.#entrada;
-    const chamado = animar ? chamadoEntre(this.caminho, pathname) : null;
+    const chamado = animar ? (levado ?? chamadoEntre(this.caminho, pathname)) : null;
     this.emTransicao = chamado;
     this.trocando = true;
     await trocarTela(async () => {

@@ -3,15 +3,24 @@
   import Canhoto from "../componentes/Canhoto.svelte";
   import { api, pedir } from "../lib/api";
   import { Consulta } from "../lib/consulta.svelte";
+  import { numero } from "../lib/formato";
+  import { memoria } from "../lib/memoria";
   import { navegacao, seguirLink } from "../lib/navegacao.svelte";
 
   // A mesma chave da fila: a ficha abre preenchida com o que está aqui.
   const consulta = new Consulta("chamados", () => pedir(api.chamados.get()));
   $effect(() => consulta.iniciar());
+
+  // O chamado que a pessoa acabou de abrir. Só vale para esta chegada.
+  const NOVO = "canhotos/novo";
+  const novo = memoria.ler<number>(NOVO);
+  memoria.apagar(NOVO);
 </script>
 
 <div class="pilha">
   <h1 tabindex="-1">Meus chamados</h1>
+
+  {#if novo}<p class="novo">Chamado nº {numero(novo)} aberto.</p>{/if}
 
   <Aviso {consulta} />
 
@@ -47,6 +56,11 @@
   h1 {
     margin-bottom: 22px;
     font-size: 2rem;
+  }
+
+  .novo {
+    margin: -8px 0 18px;
+    font-weight: 600;
   }
 
   ul {

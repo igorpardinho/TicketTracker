@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Falha } from "../lib/api";
-  import { rascunhos, type Via } from "../lib/rascunhos";
+  import { chaveDaVia, respostas, type Via } from "../lib/rascunhos";
   import BotaoCaneta from "./BotaoCaneta.svelte";
 
   let { chamadoId, usuarioId, via, rotulo, textoDoBotao, fechado, aoEnviar }: {
@@ -18,8 +18,8 @@
   const id = $props.id();
 
   // O que a pessoa digita é só dela: as atualizações do chamado não mexem aqui.
-  const rascunho = $derived(rascunhos.ler(usuarioId, chamadoId, via));
-  const { texto, enviando, erro } = $derived(rascunho);
+  const chave = $derived(chaveDaVia(usuarioId, chamadoId, via));
+  const { conteudo: texto, enviando, erro } = $derived(respostas.ler(chave));
   let vazio = $state(false);
   let enviada = $state(false);
   let formulario = $state<HTMLFormElement>();
@@ -27,7 +27,7 @@
 
   function mudou(novo: string) {
     vazio = enviada = false;
-    rascunhos.escrever(usuarioId, chamadoId, via, novo);
+    respostas.escrever(chave, novo);
   }
 
   async function enviar(evento: SubmitEvent) {
@@ -38,14 +38,12 @@
     if (vazio) return campo?.focus();
 
     // Se a pessoa sair da ficha durante o envio, as props deixam de valer.
-    const dono = usuarioId;
-    const chamado = chamadoId;
-    const folha = via;
-    rascunhos.comecarEnvio(dono, chamado, folha);
+    const doEnvio = chave;
+    respostas.comecarEnvio(doEnvio);
     const falha = await aoEnviar(texto);
     // Com a sessão vencida, a pessoa vai para a tela de login, que já explica.
-    if (falha) return rascunhos.falhou(dono, chamado, folha, falha.status === 401 ? null : falha.texto);
-    rascunhos.entregue(dono, chamado, folha);
+    if (falha) return respostas.falhou(doEnvio, falha.status === 401 ? null : falha.texto);
+    respostas.entregue(doEnvio);
     enviada = true;
     // Quem foi escrever na outra via ou ler o começo da conversa continua onde está.
     const foco = document.activeElement;
