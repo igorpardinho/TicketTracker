@@ -52,6 +52,7 @@ Na primeira vez, instale o navegador dos testes de tela: `bunx --bun playwright 
 ## Endpoints
 | Rota | Quem acessa |
 |---|---|
+| `GET /health` | Todos; responde 503 se o banco não atender |
 | `POST /auth/login` | Todos |
 | `POST /auth/logout` | Todos |
 | `GET /auth/eu` | Usuário com login |

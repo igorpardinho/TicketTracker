@@ -39,6 +39,7 @@ Estrutura atual:
 - `src/web.ts`: serve o front compilado
 - `src/env.ts`: valida as variáveis de ambiente
 - `src/log.ts`: `resumirErro`, que descreve um erro sem os valores enviados
+- `src/saude.ts`: `/health`, que consulta o banco
 - `src/seguranca.ts`: cabeçalhos de segurança e tamanho máximo das requisições
 - `src/erros.ts`: converte erros de domínio em status HTTP; registre aqui cada erro novo
 - `src/modules/auth/`: login, sessões e `plugin.ts`, que protege as rotas

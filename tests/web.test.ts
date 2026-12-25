@@ -53,8 +53,9 @@ test.each(["/assets/nada.js", "/assets/..%2findex.html", "/assets/..%2f..%2fsegr
 );
 
 test("as rotas da API continuam respondendo JSON", async () => {
-  expect(await (await get("/health")).json()).toEqual({ status: "ok" });
-  expect((await get("/chamados")).status).toBe(401);
+  const res = await get("/chamados");
+  expect(res.status).toBe(401);
+  expect(await res.json()).toEqual({ erro: "Faça login para continuar" });
 });
 
 test("sem a pasta do front, os endereços dele respondem 404", async () => {

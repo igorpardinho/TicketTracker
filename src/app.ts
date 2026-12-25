@@ -1,5 +1,5 @@
 import { openapi } from "@elysiajs/openapi";
-import { Elysia, t } from "elysia";
+import { Elysia } from "elysia";
 import type { Db } from "./db";
 import { tratamentoDeErros } from "./erros";
 import { origemDaRequisicao } from "./modules/auth/origem";
@@ -7,6 +7,7 @@ import { authRoutes } from "./modules/auth/routes";
 import { chamadosRoutes } from "./modules/chamados/routes";
 import { comentariosRoutes } from "./modules/comentarios/routes";
 import { usuariosRoutes } from "./modules/usuarios/routes";
+import { saude } from "./saude";
 import { seguranca, TAMANHO_MAXIMO } from "./seguranca";
 import { webRoutes } from "./web";
 
@@ -26,10 +27,7 @@ export const createApp = ({ db, cookieSeguro, documentacao = false, proxyConfiav
     .use(seguranca(cookieSeguro))
     .use(tratamentoDeErros)
     .use(openapi({ enabled: documentacao, documentation: { info: { title: "TicketTracker API", version: "0.1.0" } } }))
-    .get("/health", () => ({ status: "ok" as const }), {
-      response: t.Object({ status: t.Literal("ok") }),
-      detail: { summary: "Indica se a API está no ar" },
-    })
+    .use(saude(db))
     .use(authRoutes(db, cookieSeguro, origemDaRequisicao(proxyConfiavel)))
     .use(usuariosRoutes(db))
     .use(chamadosRoutes(db))
