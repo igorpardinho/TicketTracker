@@ -9,6 +9,7 @@ import {
   TentativasExcedidasError,
 } from "./modules/auth/service";
 import { ChamadoNaoEncontradoError, TransicaoInvalidaError } from "./modules/chamados/service";
+import { ChamadoFechadoError } from "./modules/comentarios/service";
 import { EmailEmUsoError, UsuarioNaoEncontradoError } from "./modules/usuarios/service";
 
 // Converte erros em respostas HTTP sem expor detalhes internos nem valores enviados.
@@ -33,7 +34,8 @@ export const tratamentoDeErros = new Elysia({ name: "erros" }).onError({ as: "gl
   if (
     error instanceof EmailEmUsoError ||
     error instanceof TransicaoInvalidaError ||
-    error instanceof ContaPropriaError
+    error instanceof ContaPropriaError ||
+    error instanceof ChamadoFechadoError
   ) {
     return status(409, { erro: error.message });
   }

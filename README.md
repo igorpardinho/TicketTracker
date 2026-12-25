@@ -42,6 +42,7 @@ A API sobe em http://localhost:3000, com a documentação em `/openapi`.
 | `POST /chamados` | Solicitante |
 | `GET /chamados` e `GET /chamados/:id` | Todos com login; solicitante vê só os próprios |
 | `PATCH /chamados/:id/status` | Atendente e admin |
+| `GET` e `POST /chamados/:id/comentarios` | Quem pode ver o chamado; só atendente e admin veem e criam comentários internos |
 
 O status segue `aberto` → `em_andamento` → `resolvido` → `fechado`. Um chamado `resolvido` pode voltar para `aberto`; `fechado` é definitivo.
 

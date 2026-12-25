@@ -1,7 +1,7 @@
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 import { createDb } from "../../src/db";
-import { chamados, sessoes, tentativasLogin, usuarios } from "../../src/db/schema";
+import { chamados, comentarios, sessoes, tentativasLogin, usuarios } from "../../src/db/schema";
 import { loadEnv } from "../../src/env";
 
 // Cada arquivo de teste informa um nome e recebe seu próprio banco, recriado a cada execução.
@@ -28,6 +28,7 @@ export async function abrirBancoDeTeste(nome: string) {
     url: testUrl.href,
     fechar: () => client.end(),
     async limpar() {
+      await db.delete(comentarios);
       await db.delete(chamados);
       await db.delete(tentativasLogin);
       await db.delete(sessoes);

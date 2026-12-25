@@ -4,6 +4,7 @@ import type { Db } from "./db";
 import { tratamentoDeErros } from "./erros";
 import { authRoutes } from "./modules/auth/routes";
 import { chamadosRoutes } from "./modules/chamados/routes";
+import { comentariosRoutes } from "./modules/comentarios/routes";
 import { usuariosRoutes } from "./modules/usuarios/routes";
 
 export const createApp = ({ db, cookieSeguro }: { db: Db; cookieSeguro: boolean }) =>
@@ -16,4 +17,5 @@ export const createApp = ({ db, cookieSeguro }: { db: Db; cookieSeguro: boolean 
     })
     .use(authRoutes(db, cookieSeguro))
     .use(usuariosRoutes(db))
-    .use(chamadosRoutes(db));
+    .use(chamadosRoutes(db))
+    .use(comentariosRoutes(db));
