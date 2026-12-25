@@ -1,5 +1,8 @@
 import postgres from "postgres";
 
+// Começo do nome dos bancos na demonstração publicada.
+export const PREFIXO_PUBLICADO = "demo_";
+
 export const BANCO_INEXISTENTE = "3D000";
 
 export const codigoDoErro = (error: unknown) =>

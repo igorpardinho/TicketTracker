@@ -41,8 +41,9 @@ Um script (`scripts/conferir-publicacao.ts`) usa o endereço publicado como uma 
 ## Peças
 | Peça | Papel |
 |---|---|
-| `.github/workflows/ci.yml` | Continua igual e passa a poder ser chamado por outro workflow |
-| `.github/workflows/entrega.yml` | Dev, conferência, aprovação, produção |
+| `.github/workflows/ci.yml` | Testes e ensaio da publicação, em cada PR e antes de cada entrega |
+| `.github/workflows/entrega.yml` | A ordem: testes, dev, aprovação, produção |
+| `.github/workflows/publicar.yml` | Os passos de uma publicação, iguais nos dois ambientes |
 | `src/vercel.ts` | Ponto de entrada na Vercel |
 | `scripts/preparar-publicacao.ts` | Migrations do controle e banco-modelo da versão |
 | `scripts/empacotar.ts` | Monta a pasta que vai para a Vercel, só com o compilado |

@@ -2,14 +2,14 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  # Na main, quem chama é a entrega.
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  # PR: só a execução mais nova importa. main: uma por commit, sem cancelar.
+  # PR: só a execução mais nova importa. Entrega: uma por commit, sem cancelar.
   group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
@@ -85,3 +85,41 @@ jobs:
           name: telas-com-falha
           path: test-results/
           retention-days: 7
+
+  # O que iria para a Vercel, montado, servido e conferido aqui, sem publicar nem usar segredos.
+  publicacao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      db:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ticket_tracker
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ticket_tracker
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ticket_tracker"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgres://ticket_tracker:ci@127.0.0.1:5432/ticket_tracker
+      DEMONSTRACAO_SEGREDO: so-para-o-ensaio-da-publicacao-no-ci
+      CRON_SECRET: so-para-o-ensaio-da-publicacao-no-ci
+      PORT: 3000
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+      - run: npm install --global vercel@69.10.0
+      - run: bun run build
+      - run: bun scripts/empacotar.ts
+      - run: bun scripts/preparar-publicacao.ts ensaio
+      - name: Sobe e confere
+        run: |
+          bun scripts/servir-publicacao.ts &
+          bun scripts/conferir-publicacao.ts http://localhost:3000

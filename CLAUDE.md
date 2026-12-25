@@ -35,7 +35,7 @@ Nenhum comportamento novo ou correção de bug entra sem um teste que falhou ant
 
 ## Arquitetura
 Estrutura atual:
-- `src/index.ts`: ponto de entrada; o único que lê `process.env` em `src/` e abre porta
+- `src/index.ts`: ponto de entrada; lê `process.env` e abre porta. Em `src/`, só ele e `src/vercel.ts`, a entrada da demonstração na Vercel, leem `process.env`
 - `src/app.ts`: `createApp({ db, cookieSeguro, documentacao?, proxyConfiavel?, web? })` monta a API, sem efeitos colaterais; `web` é a pasta do front compilado
 - `src/web.ts`: serve o front compilado
 - `src/env.ts`: valida as variáveis de ambiente
@@ -98,6 +98,12 @@ O conceito é a ordem de serviço em vias de papel carbono; design em `docs/supe
 - Nunca devolva nem registre em log senha, hash ou token. Todo erro que vai para o log passa por `resumirErro`.
 - `/openapi` carrega um script de fora e fica desligada em produção. A página do front só aceita o que vem do próprio endereço (`POLITICA`, em `src/web.ts`).
 - Solicitante abre chamados e só alcança os próprios (os demais respondem 404). Atendente e admin veem todos e mudam o status. O filtro fica no service (`visiveisPara`); use-o em toda consulta nova de chamados.
+
+## Entrega
+- Cada PR roda os testes e ensaia a publicação. Na `main`, `entrega.yml` testa, publica em dev, confere e, depois da aprovação, faz o mesmo em produção. Guia: `docs/publicacao.md`.
+- Migration precisa funcionar também com a versão que ainda está no ar: apagar ou renomear coluna pede duas publicações.
+- Fluxo novo e essencial entra em `scripts/conferir-publicacao.ts`.
+- A publicação roda em um repositório público: nunca escreva segredo em log de workflow, e só a `main` publica.
 
 ## Git
 Commits em português no padrão Conventional Commits (`feat:`, `fix:`, `docs:`), cada um com os testes do que altera.

@@ -126,7 +126,7 @@ test("a instalação normal não tem as rotas da demonstração", async () => {
 
 test("nada da instalação normal importa a demonstração", async () => {
   const arquivos = await Array.fromAsync(new Bun.Glob("src/**/*.ts").scan("."));
-  const normais = arquivos.filter((arquivo) => !arquivo.startsWith("src/demonstracao/"));
+  const normais = arquivos.filter((arquivo) => !arquivo.startsWith("src/demonstracao/") && arquivo !== "src/vercel.ts");
   expect(normais.length).toBeGreaterThan(10);
   for (const arquivo of normais) expect(await Bun.file(arquivo).text()).not.toMatch(/from ".*demonstracao/);
 });
