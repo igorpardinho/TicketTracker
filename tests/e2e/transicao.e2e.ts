@@ -62,7 +62,8 @@ test("se o chamado saiu da divisória, a fila aparece sem ele", async ({ page })
   await comSessao(page, "caio");
   await page.goto("/fila");
   await fichas(page).first().click();
-  // Os testes desta pasta não gravam: a mudança é simulada.
+  // Os testes desta pasta não gravam: a mudança é simulada, e só vale depois de pedida.
+  let mudou = false;
   const mudado = {
     id: 4,
     titulo: "Monitor piscando",
@@ -71,7 +72,10 @@ test("se o chamado saiu da divisória, a fila aparece sem ele", async ({ page })
     dataCriacao: "2026-12-22T12:14:00.000Z",
     usuario: { id: 6, nome: "Elisa" },
   };
-  await page.route(/\/chamados\/4(\/status)?$/, (rota) => rota.fulfill({ json: mudado }));
+  await page.route(/\/chamados\/4(\/status)?$/, (rota) => {
+    if (rota.request().method() === "PATCH") mudou = true;
+    return mudou ? rota.fulfill({ json: mudado }) : rota.fallback();
+  });
   await page.getByRole("button", { name: "Começar atendimento" }).click();
   await expect(page.getByText("Situação: Em andamento")).toBeVisible();
   await page.route("**/chamados", () => undefined);
