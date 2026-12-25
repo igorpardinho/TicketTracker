@@ -14,7 +14,7 @@ class Sessao {
     const versao = this.#versao;
     const { dados, falha } = await pedir(api.auth.eu.get());
     if (versao !== this.#versao) return;
-    if (dados) this.#definir(dados);
+    if (dados) this.assumir(dados);
     else if (falha?.status === 401) this.venceu();
     else if (this.estado !== "pronta") this.estado = "sem-conexao";
   }
@@ -22,7 +22,7 @@ class Sessao {
   // Devolve a falha, ou null se deu certo.
   async entrar(email: string, senha: string) {
     const { dados, falha } = await pedir(api.auth.login.post({ email, senha }));
-    if (dados) this.#definir(dados);
+    if (dados) this.assumir(dados);
     return falha;
   }
 
@@ -30,8 +30,7 @@ class Sessao {
   async sair() {
     const { falha } = await pedir(api.auth.logout.post());
     if (!falha) {
-      respostas.apagarTudo();
-      aberturas.apagarTudo();
+      this.esquecerTudo();
       this.venceu();
     }
     return falha?.texto ?? null;
@@ -45,7 +44,15 @@ class Sessao {
     this.estado = "pronta";
   }
 
-  #definir(usuario: Usuario) {
+  // Apaga também o que ainda não foi enviado, que sobrevive a uma sessão vencida.
+  esquecerTudo() {
+    respostas.apagarTudo();
+    aberturas.apagarTudo();
+    memoria.pertence(null);
+  }
+
+  // A API acabou de confirmar quem está na sessão.
+  assumir(usuario: Usuario) {
     this.#versao += 1;
     memoria.pertence(usuario.id);
     this.usuario = usuario;

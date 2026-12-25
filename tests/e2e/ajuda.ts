@@ -7,7 +7,7 @@ export const SENHA = "senha-de-teste-1";
 export const email = (page: Page) => page.getByLabel("E-mail");
 export const senha = (page: Page) => page.getByLabel("Senha");
 export const botaoEntrar = (page: Page) => page.getByRole("button", { name: "Entrar" });
-export const titulo = (page: Page, nome: string) => page.getByRole("heading", { level: 1, name: nome });
+export const titulo = (page: Page, nome: string | RegExp) => page.getByRole("heading", { level: 1, name: nome });
 
 export async function preencher(page: Page, nome: string, valor = SENHA) {
   await email(page).fill(`${nome}@empresa.com`);
