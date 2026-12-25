@@ -37,6 +37,8 @@ A API sobe em http://localhost:3000, com a documentação em `/openapi`.
 | `POST /auth/senha` | Usuário com login; troca a própria senha |
 | `POST /usuarios` | Admin |
 | `GET /usuarios` | Admin |
+| `PUT /usuarios/:id/senha` | Admin; redefine a senha de outra pessoa |
+| `PATCH /usuarios/:id/ativo` | Admin; desativa ou reativa outra conta |
 | `POST /chamados` | Solicitante |
 | `GET /chamados` e `GET /chamados/:id` | Todos com login; solicitante vê só os próprios |
 | `PATCH /chamados/:id/status` | Atendente e admin |

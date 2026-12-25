@@ -1,7 +1,7 @@
-import { and, eq, gt, lte, ne, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, lte, ne, sql } from "drizzle-orm";
 import type { Db } from "../../db";
 import { sessoes, tentativasLogin, usuarios } from "../../db/schema";
-import { camposPublicos } from "../usuarios/service";
+import { camposPublicos, UsuarioNaoEncontradoError } from "../usuarios/service";
 
 export const DURACAO_SESSAO_SEGUNDOS = 7 * 24 * 60 * 60;
 const MAXIMO_DE_TENTATIVAS = 5;
@@ -12,6 +12,14 @@ export class CredenciaisInvalidasError extends Error {
     super("E-mail ou senha inválidos");
   }
 }
+
+export class ContaDesativadaError extends Error {
+  constructor() {
+    super("Esta conta está desativada. Procure um administrador");
+  }
+}
+
+export class ContaPropriaError extends Error {}
 
 export class SenhaAtualIncorretaError extends Error {
   constructor() {
@@ -77,6 +85,7 @@ async function registrarTentativa(db: Db, email: string) {
 export async function entrar(db: Db, email: string, senha: string) {
   const usuario = await conferirSenha(db, email, senha);
   if (!usuario) throw new CredenciaisInvalidasError();
+  if (!usuario.ativo) throw new ContaDesativadaError();
   return { token: await iniciarSessao(db, usuario.id), usuario };
 }
 
@@ -97,6 +106,44 @@ export async function trocarSenha(
   });
 }
 
+// Redefinição pelo admin: encerra todas as sessões da pessoa e libera a conta se estiver bloqueada.
+export async function redefinirSenha(db: Db, adminId: number, id: number, novaSenha: string) {
+  if (id === adminId) throw new ContaPropriaError("Para trocar a própria senha, informe a senha atual em /auth/senha");
+
+  const senhaHash = await Bun.password.hash(novaSenha);
+  await db.transaction(async (tx) => {
+    const [usuario] = await tx
+      .update(usuarios)
+      .set({ senhaHash })
+      .where(eq(usuarios.id, id))
+      .returning({ email: usuarios.email });
+    if (!usuario) throw new UsuarioNaoEncontradoError();
+    await tx.delete(sessoes).where(eq(sessoes.usuarioId, id));
+    await tx.delete(tentativasLogin).where(eq(tentativasLogin.email, sql`lower(${usuario.email})`));
+  });
+}
+
+export async function definirAtivo(db: Db, adminId: number, id: number, ativo: boolean) {
+  if (id === adminId) throw new ContaPropriaError("Você não pode ativar ou desativar a própria conta");
+
+  return db.transaction(async (tx) => {
+    // Trava as duas contas, sempre na mesma ordem, e confere de novo quem pede:
+    // sem isso, dois admins se desativando ao mesmo tempo deixariam o sistema sem nenhum.
+    const contas = await tx
+      .select({ id: usuarios.id, ativo: usuarios.ativo })
+      .from(usuarios)
+      .where(inArray(usuarios.id, [adminId, id]))
+      .orderBy(usuarios.id)
+      .for("update");
+    if (!contas.some((conta) => conta.id === adminId && conta.ativo)) throw new NaoAutenticadoError();
+
+    const [usuario] = await tx.update(usuarios).set({ ativo }).where(eq(usuarios.id, id)).returning(camposPublicos);
+    if (!usuario) throw new UsuarioNaoEncontradoError();
+    if (!ativo) await tx.delete(sessoes).where(eq(sessoes.usuarioId, id));
+    return usuario;
+  });
+}
+
 export async function iniciarSessao(db: Db, usuarioId: number) {
   await db.delete(sessoes).where(and(eq(sessoes.usuarioId, usuarioId), lte(sessoes.expiraEm, new Date())));
 
@@ -114,7 +161,7 @@ export async function usuarioDaSessao(db: Db, token: string) {
     .select(camposPublicos)
     .from(sessoes)
     .innerJoin(usuarios, eq(usuarios.id, sessoes.usuarioId))
-    .where(and(eq(sessoes.tokenHash, hashDoToken(token)), gt(sessoes.expiraEm, new Date())));
+    .where(and(eq(sessoes.tokenHash, hashDoToken(token)), gt(sessoes.expiraEm, new Date()), usuarios.ativo));
   if (!usuario) throw new NaoAutenticadoError();
   return usuario;
 }

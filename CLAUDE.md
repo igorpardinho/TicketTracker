@@ -36,7 +36,8 @@ Estrutura atual:
 - `src/env.ts`: valida as variáveis de ambiente
 - `src/erros.ts`: converte erros de domínio em status HTTP; registre aqui cada erro novo
 - `src/modules/auth/`: login, sessões e `plugin.ts`, que protege as rotas
-- `src/modules/usuarios/`: cadastro e listagem
+- `src/modules/usuarios/`: cadastro, listagem e rotas de administração de contas
+- `src/modules/model.ts`: schemas comuns aos módulos
 - `src/modules/chamados/`: abertura, consulta e mudança de status; as transições ficam em `ORIGENS`, no `service.ts`
 - `scripts/`: tarefas de terminal, como criar o primeiro admin
 - `src/db/schema.ts`: tabelas e enums; `src/db/index.ts`: `createDb(url)`
@@ -68,6 +69,8 @@ Regras:
 - Só admin cadastra usuários; não existe autocadastro.
 - Sessões ficam no banco, com o hash do token; o token só vai no cookie `HttpOnly`.
 - Toda conferência de senha passa por `conferirSenha` (`auth/service.ts`), que aplica o limite de tentativas por conta.
+- Usuários são desativados (`ativo`), não excluídos. Desativar ou redefinir a senha encerra as sessões da pessoa.
+- Admin não altera a própria conta por essas rotas, e o sistema nunca pode ficar sem um admin ativo.
 - Toda rota nova declara `perfis: [...]` (de `auth/plugin.ts`) e tem testes para 401 e 403. Rota pública é exceção e precisa ser combinada.
 - Nunca devolva nem registre em log senha, hash ou token.
 - Solicitante abre chamados e só alcança os próprios (os demais respondem 404). Atendente e admin veem todos e mudam o status. O filtro fica no service (`visiveisPara`); use-o em toda consulta nova de chamados.

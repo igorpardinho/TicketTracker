@@ -23,6 +23,7 @@ test("admin cadastra um usuário, que consegue entrar", async () => {
     nome: "Bia",
     email: "bia@empresa.com",
     perfil: "atendente",
+    ativo: true,
   });
   const login = await api.pedir("POST", "/auth/login", { email: bia.email, senha: SENHA });
   expect(login.status).toBe(200);
@@ -33,7 +34,7 @@ test("admin lista os usuários sem expor senhas", async () => {
   const res = await api.pedir("GET", "/usuarios", undefined, admin);
   expect(res.status).toBe(200);
   expect(await res.json()).toEqual([
-    { id: expect.any(Number), nome: "admin", email: "admin@empresa.com", perfil: "admin" },
+    { id: expect.any(Number), nome: "admin", email: "admin@empresa.com", perfil: "admin", ativo: true },
   ]);
 });
 
