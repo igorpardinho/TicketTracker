@@ -20,6 +20,7 @@
   let passada = $state(0);
   const riscar = () => (passada += 1);
 
+  // Tecla segurada vale por uma: a repetição cairia no botão que recebe o foco em seguida.
   // Ocupado, o botão não age, mas também não usa `disabled`, que tiraria dele o foco do teclado.
   function clicar(evento: MouseEvent) {
     if (ocupado) evento.preventDefault();
@@ -32,6 +33,7 @@
   aria-disabled={ocupado}
   aria-label={nome}
   onclick={clicar}
+  onkeydown={(evento) => evento.repeat && evento.key === "Enter" && evento.preventDefault()}
   onpointerenter={(evento) => evento.pointerType === "mouse" && riscar()}
   onfocus={(evento) => evento.currentTarget.matches(":focus-visible") && riscar()}
   bind:this={botao}

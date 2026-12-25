@@ -39,6 +39,7 @@
 
   function limpar() {
     senhaAtual = novaSenha = "";
+    mostrar = false;
   }
 
   async function trocar(evento: SubmitEvent) {

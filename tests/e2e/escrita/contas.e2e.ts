@@ -139,3 +139,24 @@ test("a atualização automática não mexe no cadastro em andamento", async ({ 
   expect(await campo(page, "Nome").evaluate((c: { selectionStart: number }) => c.selectionStart)).toBe(0);
   await expect(campo(page, "E-mail")).toHaveValue("lia@empresa.com");
 });
+
+test("sem saber o que havia antes, não diz que uma conta antiga foi criada agora", async ({ page }) => {
+  const { login } = await criarConta("Bia");
+  let liberar = () => {};
+  const liberada = new Promise<void>((pronto) => (liberar = pronto));
+  await page.route("**/usuarios", async (rota) => {
+    if (rota.request().method() === "POST") {
+      liberar();
+      return rota.abort();
+    }
+    await liberada;
+    await rota.continue();
+  });
+  await page.goto("/contas");
+  await preencherConta(page, login);
+  await cadastrar(page).click();
+  await expect(conta(page, login)).toBeVisible();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByText("criada.")).toHaveCount(0);
+  await expect(campo(page, "Nome")).toHaveValue("Lia");
+});

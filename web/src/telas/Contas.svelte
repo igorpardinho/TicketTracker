@@ -9,6 +9,7 @@
   import { api, pedir } from "../lib/api";
   import { Consulta, lerGuardado } from "../lib/consulta.svelte";
   import { errosDaConta, LIMITES_DA_CONTA, PERFIS, type NovaConta } from "../lib/contas";
+  import { focoContinuaEm } from "../lib/foco";
   import type { Usuario } from "../lib/rotas";
   import { sessao } from "../lib/sessao.svelte";
 
@@ -33,6 +34,7 @@
   let erro = $state<string | null>(null);
   let criada = $state<string | null>(null);
 
+  let formulario = $state<HTMLFormElement>();
   let campoNome = $state<Campo>();
   let campoEmail = $state<Campo>();
   let campoSenha = $state<Campo>();
@@ -47,7 +49,7 @@
   function marcar(novos: typeof SEM_ERROS) {
     erros = novos;
     const campo = novos.nome ? campoNome : novos.email ? campoEmail : novos.senha ? campoSenha : undefined;
-    campo?.focar();
+    if (focoContinuaEm(formulario)) campo?.focar();
     return campo !== undefined;
   }
 
@@ -61,13 +63,14 @@
     if (marcar(errosDaConta(nova))) return;
 
     const enviada = { ...nova, nome: nova.nome.trim(), email: nova.email.trim() };
-    const jaExistia = acharPorEmail(consulta.dados, enviada.email) !== undefined;
+    // Só dá para dizer que uma conta é nova sabendo o que havia antes.
+    const eraNova = consulta.dados !== undefined && !acharPorEmail(consulta.dados, enviada.email);
     enviando = true;
     const { dados, falha } = await pedir(api.usuarios.post(enviada));
     if (falha?.status === 401) return sessao.venceu();
     let conta = dados ?? undefined;
     // Sem resposta, a conta pode ter sido criada: procura por ela antes de falar em erro.
-    if (falha?.status === 0 && !jaExistia && (await consulta.refazer())) {
+    if (falha?.status === 0 && eraNova && (await consulta.refazer())) {
       conta = acharPorEmail(lerGuardado<Usuario[]>("contas"), enviada.email);
     }
     enviando = false;
@@ -90,7 +93,7 @@
     mostrar = false;
     criada = conta.nome;
     await tick();
-    campoNome?.focar();
+    if (focoContinuaEm(formulario)) campoNome?.focar();
   }
 </script>
 
@@ -116,7 +119,7 @@
 
   <Folha semente={29}>
     <h2>Cadastrar conta</h2>
-    <form onsubmit={cadastrar} novalidate>
+    <form onsubmit={cadastrar} novalidate bind:this={formulario}>
       <Campo
         rotulo="Nome"
         valor={nova.nome}

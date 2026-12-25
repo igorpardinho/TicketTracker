@@ -104,6 +104,11 @@ test("“Mostrar senhas” revela e esconde os dois campos", async ({ page }) =>
     await expect(nova(page)).toHaveAttribute("type", tipo);
     await mostrar.click();
   }
+  // Depois de trocar, a próxima senha digitada não aparece.
+  await expect(mostrar).toBeChecked();
+  await trocar(page);
+  await expect(page.getByText("Senha trocada.")).toBeVisible();
+  await expect(mostrar).not.toBeChecked();
 });
 
 test("clique duplo envia uma vez", async ({ page }) => {

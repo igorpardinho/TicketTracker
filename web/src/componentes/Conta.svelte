@@ -7,6 +7,7 @@
   import { avisoDeLimite } from "../lib/abertura";
   import { api, pedir } from "../lib/api";
   import { erroDaSenha, LIMITES_DA_CONTA, PERFIS } from "../lib/contas";
+  import { focoContinuaEm } from "../lib/foco";
   import { seguirLink } from "../lib/navegacao.svelte";
   import type { Usuario } from "../lib/rotas";
   import { sessao } from "../lib/sessao.svelte";
@@ -24,12 +25,14 @@
     aoConferir: () => Promise<boolean>;
   } = $props();
 
+  const id = $props.id();
+
   let senha = $state("");
   let erroNaSenha = $state("");
   let mostrar = $state(false);
   let ocupado = $state(false);
   let erro = $state<string | null>(null);
-  let salva = $state(false);
+  let feito = $state("");
 
   let linha = $state<HTMLElement>();
   let botaoAtivo = $state<BotaoCaneta>();
@@ -44,18 +47,26 @@
     mostrar = false;
   });
 
-  // Desativada, por este painel ou por outra pessoa, não há mais o que confirmar.
+  // Outra pessoa desativou a conta: não há mais o que confirmar. O foco vai para a linha, e não para um botão,
+  // porque o Enter que a pessoa já ia apertar reativaria a conta.
   $effect(() => {
-    if (conta.ativo || aberto !== "desativar") return;
+    if (conta.ativo || aberto !== "desativar" || ocupado) return;
     const focoAqui = linha?.contains(document.activeElement);
     aoAbrir(null);
-    if (focoAqui) botaoAtivo?.focar();
+    if (focoAqui) linha?.focus();
+  });
+
+  // A situação mudou: um erro sobre a anterior não vale mais. O valor derivado só avisa quando muda.
+  const ativa = $derived(conta.ativo);
+  $effect(() => {
+    ativa;
+    erro = null;
   });
 
   async function abrir(painel: Painel) {
     if (ocupado) return;
     erro = null;
-    salva = false;
+    feito = "";
     aoAbrir(painel);
     await tick();
     if (painel === "senha") campoSenha?.focar();
@@ -73,13 +84,21 @@
   async function definirAtivo(ativo: boolean) {
     if (ocupado) return;
     erro = null;
-    salva = false;
+    feito = "";
     ocupado = true;
     const { dados, falha } = await pedir(api.usuarios({ id: conta.id }).ativo.patch({ ativo }));
     if (falha?.status === 401) return sessao.venceu();
     if (dados) aoMudar(dados);
     // Sem resposta, a mudança pode ter valido: a lista diz.
-    else if (falha.status !== 0 || !(await aoConferir()) || conta.ativo !== ativo) erro = falha.texto;
+    const valeu = dados !== null || (falha.status === 0 && (await aoConferir()) && conta.ativo === ativo);
+    if (valeu) {
+      feito = `Conta de ${conta.nome} ${ativo ? "reativada" : "desativada"}.`;
+      // A pessoa pode ter aberto outro painel enquanto isso.
+      if (aberto === "desativar") aoAbrir(null);
+      if (focoContinuaEm(linha)) botaoAtivo?.focar();
+    } else {
+      erro = falha?.texto ?? null;
+    }
     ocupado = false;
   }
 
@@ -97,15 +116,18 @@
       erro = falha.texto;
       return;
     }
-    salva = true;
-    // A pessoa pode ter aberto outro painel enquanto isso.
-    if (aberto === "senha") fechar();
+    feito = `Senha de ${conta.nome} redefinida.`;
+    if (aberto !== "senha") return;
+    const focoAqui = focoContinuaEm(linha);
+    aoAbrir(null);
+    if (focoAqui) botaoSenha?.focar();
   }
 </script>
 
 <svelte:window onkeydown={(evento) => evento.key === "Escape" && fechar()} />
 
-<li bind:this={linha}>
+<!-- Recebe o foco só por código. -->
+<li tabindex="-1" bind:this={linha}>
   <div class="dados">
     <span class="nome">{conta.nome}</span>
     {#if propria}<span class="voce">Você</span>{/if}
@@ -133,16 +155,22 @@
     </div>
 
     {#if aberto === "desativar"}
-      <div class="painel">
-        <p>{conta.nome} perde o acesso agora: a sessão será desconectada.</p>
+      <div class="painel" role="group" aria-label="Desativar {conta.nome}" aria-describedby="{id}-aviso">
+        <p id="{id}-aviso">{conta.nome} perde o acesso agora: a sessão será desconectada.</p>
         <div class="acoes">
           <BotaoCaneta {ocupado} aoClicar={() => definirAtivo(false)} bind:this={botaoConfirmar}>Confirmar</BotaoCaneta>
           <BotaoCaneta aoClicar={fechar}>Cancelar</BotaoCaneta>
         </div>
       </div>
     {:else if aberto === "senha"}
-      <form class="painel" onsubmit={redefinir} novalidate>
-        <p>A pessoa será desconectada e precisará da senha nova.</p>
+      <form
+        class="painel"
+        aria-label="Redefinir senha de {conta.nome}"
+        aria-describedby="{id}-aviso"
+        onsubmit={redefinir}
+        novalidate
+      >
+        <p id="{id}-aviso">A pessoa será desconectada e precisará da senha nova.</p>
         <Campo
           rotulo="Senha nova"
           valor={senha}
@@ -166,7 +194,7 @@
       </form>
     {/if}
     {#if erro}<p role="alert">{erro}</p>{/if}
-    <p class="salva" role="status">{salva ? `Senha de ${conta.nome} redefinida.` : ""}</p>
+    <p class="feito" role="status">{feito}</p>
   {/if}
 </li>
 
@@ -250,7 +278,7 @@
   }
 
   [role="alert"],
-  .salva {
+  .feito {
     margin: 10px 0 0;
     font-weight: 600;
   }
@@ -259,11 +287,11 @@
     color: var(--numerador);
   }
 
-  .salva {
+  .feito {
     color: var(--impresso);
   }
 
-  .salva:empty {
+  .feito:empty {
     margin: 0;
   }
 </style>
