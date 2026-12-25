@@ -58,7 +58,7 @@ test("sem sessão, volta ao destino depois do login", async ({ page }) => {
   await expect(page).toHaveURL("/entrar?volta=%2Fficha%2F48");
   await entrar(page, "caio");
   await expect(page).toHaveURL("/ficha/48");
-  await expect(titulo(page, "Chamado nº 48")).toBeVisible();
+  await expect(titulo(page, "Ordem de serviço nº 0048")).toBeVisible();
 });
 
 test("não volta para outro site", async ({ page }) => {
@@ -148,7 +148,7 @@ test("resposta cortada no login mostra o erro e libera o botão", async ({ page 
 test("sessão vencida com a tela aberta leva ao login e volta", async ({ page, context }) => {
   await page.goto("/ficha/48");
   await entrar(page, "caio");
-  await expect(titulo(page, "Chamado nº 48")).toBeVisible();
+  await expect(titulo(page, "Ordem de serviço nº 0048")).toBeVisible();
   await context.clearCookies();
   await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))");
   await expect(page).toHaveURL("/entrar?volta=%2Fficha%2F48");

@@ -77,5 +77,5 @@ test("o menu mostra só o que o perfil acessa", () => {
 test("cada tela tem o seu título", () => {
   expect(tituloDaTela({ tela: "entrar" })).toBe("Entrar");
   expect(tituloDaTela({ tela: "canhotos" })).toBe("Meus chamados");
-  expect(tituloDaTela({ tela: "ficha", id: 48 })).toBe("Chamado nº 48");
+  expect(tituloDaTela({ tela: "ficha", id: 48 })).toBe("Ordem de serviço nº 0048");
 });
