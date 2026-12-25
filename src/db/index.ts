@@ -2,8 +2,10 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "./schema";
 
-export function createDb(url: string) {
-  const client = postgres(url, { onnotice: () => {} });
+type Conexoes = { max?: number; idle_timeout?: number };
+
+export function createDb(url: string, conexoes: Conexoes = {}) {
+  const client = postgres(url, { onnotice: () => {}, ...conexoes });
   return { client, db: drizzle(client, { schema }) };
 }
 

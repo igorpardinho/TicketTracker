@@ -110,3 +110,23 @@ test("o servidor recusa requisição grande demais, tenha ou não o tamanho decl
     await app.stop(true);
   }
 });
+
+test("a instalação normal não tem as rotas da demonstração", async () => {
+  const app = createApp({ db, cookieSeguro: true });
+  for (const [metodo, caminho] of [
+    ["POST", "/demonstracao/entrar"],
+    ["GET", "/demonstracao"],
+    ["POST", "/demonstracao/recomecar"],
+    ["GET", "/demonstracao/limpeza"],
+  ] as const) {
+    const res = await app.handle(new Request(`http://localhost${caminho}`, { method: metodo }));
+    expect(res.status).toBe(404);
+  }
+});
+
+test("nada da instalação normal importa a demonstração", async () => {
+  const arquivos = await Array.fromAsync(new Bun.Glob("src/**/*.ts").scan("."));
+  const normais = arquivos.filter((arquivo) => !arquivo.startsWith("src/demonstracao/"));
+  expect(normais.length).toBeGreaterThan(10);
+  for (const arquivo of normais) expect(await Bun.file(arquivo).text()).not.toMatch(/from ".*demonstracao/);
+});

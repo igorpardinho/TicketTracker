@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gt, isNull, min, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, isNull, lte, min, notInArray, sql } from "drizzle-orm";
 import postgres from "postgres";
 import type { Bancos } from "./bancos";
 import type { Controle } from "./controle";
@@ -7,6 +7,8 @@ import { modelos, visitas } from "./schema";
 
 const HORA_MS = 60 * 60 * 1000;
 const DURACAO_MS = 24 * HORA_MS;
+// Uma reserva que passou disso parou no meio: copiar o modelo leva menos de um segundo.
+const ABANDONO_MS = 5 * 60 * 1000;
 // Uma reserva por vez, para cliques simultâneos não passarem do teto.
 const TRAVA = 7_305_522;
 
@@ -118,6 +120,28 @@ export function criarVisitas({ controle, bancos, segredo, limites = LIMITES }: O
       const nova = await abrir(origem, anterior);
       await apagarOuRegistrar(bancos, anterior.banco);
       return { ...nova, anterior };
+    },
+    // Apaga os bancos que não servem mais: vencidos, encerrados, de reservas abandonadas ou sem registro.
+    async limpar({ maximo = Number.POSITIVE_INFINITY } = {}) {
+      // A lista de bancos vem antes: um banco só é criado depois do registro, então quem está nela e não tem registro sobrou.
+      const existentes = await bancos.listar("visita");
+      await controle
+        .update(visitas)
+        .set({ encerradaEm: new Date() })
+        .where(and(eq(visitas.pronta, false), isNull(visitas.encerradaEm), lte(visitas.criadaEm, new Date(Date.now() - ABANDONO_MS))));
+      const emUso = new Set((await controle.select({ banco: visitas.banco }).from(visitas).where(abertas())).map((v) => v.banco));
+
+      const restantes = new Set(existentes);
+      let apagadas = 0;
+      for (const banco of existentes) {
+        if (apagadas >= maximo) break;
+        if (emUso.has(banco) || !(await apagarOuRegistrar(bancos, banco))) continue;
+        restantes.delete(banco);
+        apagadas++;
+      }
+      // Com o banco fora e o prazo vencido, o registro não serve mais, nem para o limite por hora.
+      await controle.delete(visitas).where(and(lte(visitas.expiraEm, new Date()), notInArray(visitas.banco, [...restantes])));
+      return { apagadas };
     },
     situacao: async () => ocupacao(controle, await bancos.tamanhoTotal()),
   };
