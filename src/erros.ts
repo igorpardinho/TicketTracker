@@ -1,5 +1,7 @@
 import { Elysia } from "elysia";
 import {
+  ContaDesativadaError,
+  ContaPropriaError,
   CredenciaisInvalidasError,
   NaoAutenticadoError,
   SemPermissaoError,
@@ -7,22 +9,32 @@ import {
   TentativasExcedidasError,
 } from "./modules/auth/service";
 import { ChamadoNaoEncontradoError, TransicaoInvalidaError } from "./modules/chamados/service";
-import { EmailEmUsoError } from "./modules/usuarios/service";
+import { EmailEmUsoError, UsuarioNaoEncontradoError } from "./modules/usuarios/service";
 
 // Converte erros em respostas HTTP sem expor detalhes internos nem valores enviados.
 export const tratamentoDeErros = new Elysia({ name: "erros" }).onError({ as: "global" }, ({ code, error, set, status }) => {
   if (error instanceof CredenciaisInvalidasError || error instanceof NaoAutenticadoError) {
     return status(401, { erro: error.message });
   }
-  if (error instanceof SemPermissaoError || error instanceof SenhaAtualIncorretaError) {
+  if (
+    error instanceof SemPermissaoError ||
+    error instanceof SenhaAtualIncorretaError ||
+    error instanceof ContaDesativadaError
+  ) {
     return status(403, { erro: error.message });
   }
   if (error instanceof TentativasExcedidasError) {
     set.headers["retry-after"] = String(error.segundosDeEspera);
     return status(429, { erro: error.message });
   }
-  if (error instanceof ChamadoNaoEncontradoError) return status(404, { erro: error.message });
-  if (error instanceof EmailEmUsoError || error instanceof TransicaoInvalidaError) {
+  if (error instanceof ChamadoNaoEncontradoError || error instanceof UsuarioNaoEncontradoError) {
+    return status(404, { erro: error.message });
+  }
+  if (
+    error instanceof EmailEmUsoError ||
+    error instanceof TransicaoInvalidaError ||
+    error instanceof ContaPropriaError
+  ) {
     return status(409, { erro: error.message });
   }
 

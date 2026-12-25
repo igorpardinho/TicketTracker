@@ -1,7 +1,8 @@
 import { Elysia, t } from "elysia";
 import type { Db } from "../../db";
 import { autenticacao, TODOS_OS_PERFIS } from "../auth/plugin";
-import { chamadoModel, idModel, mudancaDeStatusModel, novoChamadoModel } from "./model";
+import { idModel } from "../model";
+import { chamadoModel, mudancaDeStatusModel, novoChamadoModel } from "./model";
 import { abrirChamado, buscarChamado, listarChamados, mudarStatus } from "./service";
 
 const paraResposta = <T extends { dataCriacao: Date }>(chamado: T) => ({

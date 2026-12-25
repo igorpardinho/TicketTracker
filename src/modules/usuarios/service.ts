@@ -10,11 +10,18 @@ export class EmailEmUsoError extends Error {
   }
 }
 
+export class UsuarioNaoEncontradoError extends Error {
+  constructor() {
+    super("Usuário não encontrado");
+  }
+}
+
 export const camposPublicos = {
   id: usuarios.id,
   nome: usuarios.nome,
   email: usuarios.email,
   perfil: usuarios.perfil,
+  ativo: usuarios.ativo,
 };
 
 export async function criarUsuario(db: Db, { nome, email, perfil, senha }: NovoUsuario) {

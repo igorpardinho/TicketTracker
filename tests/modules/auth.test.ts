@@ -22,6 +22,7 @@ test("login devolve o usuário sem a senha e um cookie protegido", async () => {
     nome: "solicitante",
     email: "solicitante@empresa.com",
     perfil: "solicitante",
+    ativo: true,
   });
   const cookie = res.headers.get("set-cookie")!;
   expect(cookie).toContain("HttpOnly");

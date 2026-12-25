@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, integer, pgEnum, pgTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
+import { boolean, index, integer, pgEnum, pgTable, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
 
 export const perfil = pgEnum("perfil", ["solicitante", "atendente", "admin"]);
 export const statusChamado = pgEnum("status_chamado", ["aberto", "em_andamento", "resolvido", "fechado"]);
@@ -12,6 +12,7 @@ export const usuarios = pgTable(
     email: varchar({ length: 255 }).notNull(),
     perfil: perfil().notNull(),
     senhaHash: text("senha_hash").notNull(),
+    ativo: boolean().notNull().default(true),
   },
   (t) => [uniqueIndex("usuarios_email_unico").on(sql`lower(${t.email})`)],
 );

@@ -17,4 +17,9 @@ export const usuarioModel = t.Object({
   nome: t.String(),
   email: t.String(),
   perfil: perfilModel,
+  ativo: t.Boolean(),
 });
+
+export const redefinicaoDeSenhaModel = t.Object({ novaSenha: senhaModel });
+
+export const mudancaDeAtivoModel = t.Object({ ativo: t.Boolean() });

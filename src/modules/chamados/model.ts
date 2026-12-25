@@ -10,9 +10,6 @@ export const novoChamadoModel = t.Object({
 
 export const mudancaDeStatusModel = t.Object({ status: statusModel });
 
-// O máximo é o do tipo integer do Postgres.
-export const idModel = t.Object({ id: t.Integer({ minimum: 1, maximum: 2_147_483_647 }) });
-
 export const chamadoModel = t.Object({
   id: t.Integer(),
   titulo: t.String(),
