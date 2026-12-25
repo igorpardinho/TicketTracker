@@ -1,22 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-
-const SENHA = "senha-de-teste-1";
-
-const email = (page: Page) => page.getByLabel("E-mail");
-const senha = (page: Page) => page.getByLabel("Senha");
-const botao = (page: Page) => page.getByRole("button", { name: "Entrar" });
-const titulo = (page: Page, nome: string) => page.getByRole("heading", { level: 1, name: nome });
-
-async function preencher(page: Page, nome: string, valor = SENHA) {
-  await email(page).fill(`${nome}@empresa.com`);
-  await senha(page).fill(valor);
-}
-
-async function entrar(page: Page, nome: string) {
-  await preencher(page, nome);
-  await botao(page).click();
-  await expect(page.getByRole("button", { name: "Sair" })).toBeVisible();
-}
+import { expect, test } from "@playwright/test";
+import { botaoEntrar as botao, comSessao, email, entrar, larguraQueSobra, preencher, senha, SENHA, titulo } from "./ajuda";
 
 for (const [nome, caminho, texto] of [
   ["ana", "/canhotos", "Meus chamados"],
@@ -54,11 +37,11 @@ test("o menu mostra só o que o perfil acessa e marca a tela atual", async ({ pa
 });
 
 test("sem sessão, volta ao destino depois do login", async ({ page }) => {
-  await page.goto("/ficha/48");
-  await expect(page).toHaveURL("/entrar?volta=%2Fficha%2F48");
+  await page.goto("/ficha/1");
+  await expect(page).toHaveURL("/entrar?volta=%2Fficha%2F1");
   await entrar(page, "caio");
-  await expect(page).toHaveURL("/ficha/48");
-  await expect(titulo(page, "Chamado nº 48")).toBeVisible();
+  await expect(page).toHaveURL("/ficha/1");
+  await expect(titulo(page, "Ordem de serviço nº 0001")).toBeVisible();
 });
 
 test("não volta para outro site", async ({ page }) => {
@@ -146,14 +129,14 @@ test("resposta cortada no login mostra o erro e libera o botão", async ({ page 
 });
 
 test("sessão vencida com a tela aberta leva ao login e volta", async ({ page, context }) => {
-  await page.goto("/ficha/48");
+  await page.goto("/ficha/1");
   await entrar(page, "caio");
-  await expect(titulo(page, "Chamado nº 48")).toBeVisible();
+  await expect(titulo(page, "Ordem de serviço nº 0001")).toBeVisible();
   await context.clearCookies();
   await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))");
-  await expect(page).toHaveURL("/entrar?volta=%2Fficha%2F48");
+  await expect(page).toHaveURL("/entrar?volta=%2Fficha%2F1");
   await entrar(page, "caio");
-  await expect(page).toHaveURL("/ficha/48");
+  await expect(page).toHaveURL("/ficha/1");
 });
 
 test("queda da conexão com a tela aberta não tira a pessoa da tela", async ({ page }) => {
@@ -238,7 +221,8 @@ test("o contraste do botão Sair com o fundo é de pelo menos 4,5:1", async ({ p
 });
 
 test("um nome parecido com data aparece como foi escrito", async ({ page }) => {
-  const usuario = { id: 1, nome: "05/12/2026", email: "x@empresa.com", perfil: "admin", ativo: true };
+  await comSessao(page, "renata");
+  const usuario = { id: 3, nome: "05/12/2026", email: "renata@empresa.com", perfil: "admin", ativo: true };
   await page.route("**/auth/eu", (rota) => rota.fulfill({ json: usuario }));
   await page.goto("/fila");
   await expect(page.getByText("05/12/2026", { exact: true })).toBeVisible();
@@ -262,12 +246,11 @@ test("dá para entrar só com o teclado", async ({ page }) => {
 
 test("cabe em um celular", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
-  const sobra = () => page.evaluate("document.documentElement.scrollWidth - innerWidth");
   await page.goto("/entrar");
   await expect(botao(page)).toBeVisible();
-  expect(await sobra()).toBeLessThanOrEqual(0);
+  expect(await larguraQueSobra(page)).toBeLessThanOrEqual(0);
   await entrar(page, "renata");
-  expect(await sobra()).toBeLessThanOrEqual(0);
+  expect(await larguraQueSobra(page)).toBeLessThanOrEqual(0);
 });
 
 test("o botão é riscado de novo no foco, menos com movimento reduzido", async ({ page }) => {

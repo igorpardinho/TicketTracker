@@ -9,39 +9,17 @@
   } = $props();
 
   const CANTO = 16;
-  // Sobra em volta da folha, para a sombra e as fibras do rasgo.
-  const MARGEM = 40;
 
   let largura = $state(0);
   let altura = $state(0);
-  let tela: HTMLCanvasElement;
-
-  $effect(() => {
-    if (!largura) return;
-    const escala = Math.min(2, devicePixelRatio || 1);
-    tela.width = (largura + MARGEM * 2) * escala;
-    tela.height = (altura + MARGEM * 2) * escala;
-    tela.style.width = `${largura + MARGEM * 2}px`;
-    tela.style.height = `${altura + MARGEM * 2}px`;
-
-    const papel = getComputedStyle(tela).getPropertyValue(`--${cor}`);
-    const pincel = tela.getContext("2d")!;
-    pincel.setTransform(escala, 0, 0, escala, MARGEM * escala, MARGEM * escala);
-    pincel.shadowColor = "rgb(20 40 33 / .42)";
-    pincel.shadowBlur = 13 * escala;
-    pincel.shadowOffsetX = 2 * escala;
-    pincel.shadowOffsetY = 6 * escala;
-    pincel.fillStyle = papel;
-    pincel.fill(new Path2D(contornoDaFolha({ largura, altura, canto: CANTO, semente })));
-    pincel.shadowBlur = 5 * escala;
-    pincel.shadowOffsetX = pincel.shadowOffsetY = -escala;
-    pincel.fillStyle = "#d3dee2";
-    pincel.fill(new Path2D(dobraDaFolha({ largura, altura, canto: CANTO })));
-  });
 </script>
 
-<div class="folha" bind:offsetWidth={largura} bind:offsetHeight={altura}>
-  <canvas bind:this={tela} aria-hidden="true"></canvas>
+<div class={["folha", cor]} bind:offsetWidth={largura} bind:offsetHeight={altura}>
+  <!-- SVG, e não canvas: uma conversa longa passaria do tamanho máximo de um canvas. -->
+  <svg aria-hidden="true">
+    <path class="papel" d={contornoDaFolha({ largura, altura, canto: CANTO, semente })} />
+    <path class="dobra" d={dobraDaFolha({ largura, altura, canto: CANTO })} />
+  </svg>
   {@render children()}
 </div>
 
@@ -52,12 +30,41 @@
     padding: 28px 24px 26px;
   }
 
-  canvas {
+  .branca {
+    --papel: var(--branca);
+  }
+
+  .amarela {
+    --papel: var(--amarela);
+  }
+
+  /* Um retângulo menor, com a sombra crescida até a borda, para ela aparecer também sob o canto dobrado. */
+  .folha::before {
     position: absolute;
-    top: -40px;
-    left: -40px;
+    inset: 22px 18px 20px;
     z-index: -1;
+    box-shadow: 2px 5px 13px 16px color-mix(in srgb, var(--tinta-da-bancada) 45%, transparent);
+    content: "";
+  }
+
+  svg {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
     pointer-events: none;
+  }
+
+  .papel {
+    fill: var(--papel);
+  }
+
+  .dobra {
+    fill: var(--dobra);
+    stroke: color-mix(in srgb, var(--tinta-da-bancada) 22%, transparent);
+    stroke-width: 0.8;
   }
 
   @media (max-width: 560px) {

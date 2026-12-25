@@ -29,7 +29,7 @@ Nenhum comportamento novo ou correção de bug entra sem um teste que falhou ant
 - Use `abrirBancoDeTeste("<nome>")` (`tests/helpers/banco.ts`) para o banco, com um nome único por arquivo, pois os arquivos rodam em paralelo, e `criarCliente(db)` (`tests/helpers/api.ts`) para requisições e login.
 - Não rode a mesma suíte duas vezes ao mesmo tempo: as execuções recriam os mesmos bancos.
 - `entrarComo(perfil)` abre a sessão sem calcular hash de senha. Evite Argon2 em testes que não tratam de senha.
-- Front: regras em arquivos `.ts` sem DOM (`web/src/lib/`), testadas com `bun test` em `tests/web/`; fluxos em `tests/e2e/*.e2e.ts`, contra a API real. Localize elementos por papel e rótulo. Ajuste fino de aparência dispensa teste prévio.
+- Front: regras em arquivos `.ts` sem DOM (`web/src/lib/`), testadas com `bun test` em `tests/web/`; fluxos em `tests/e2e/*.e2e.ts`, contra a API real e os dados de `servidor.ts`; `comSessao` (`ajuda.ts`) entra sem passar pelo login. Localize elementos por papel e rótulo. Ajuste fino de aparência dispensa teste prévio.
 - Em cada rota, cubra o caso de sucesso, entrada inválida e cada regra de negócio que possa rejeitar a operação.
 
 ## Arquitetura
@@ -59,6 +59,7 @@ Regras:
 - Passe dependências por parâmetro, como em `createApp({ db })` e `chamadosRoutes(db)`. Não crie conexões globais nem ao importar um módulo.
 - Um módulo usa outro por `service.ts`, `model.ts` ou `auth/plugin.ts`, nunca por `routes.ts`.
 - O front importa de `src/` só tipos (`import type`) e chama a API por `pedir(api...)`, em `web/src/lib/api.ts`.
+- Tela que mostra dados da API usa `Consulta` (`web/src/lib/consulta.svelte.ts`), que os mantém em dia. O que muda a visão, como filtro e busca, fica na URL. O que fica em `memoria` some quando a pessoa muda.
 - Endereço novo no front entra em `web/src/lib/rotas.ts` e em `src/web.ts`, e não pode repetir um da API.
 - Não crie camada de repository, interfaces com uma só implementação nem abstrações para uso futuro.
 

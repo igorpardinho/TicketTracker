@@ -12,7 +12,7 @@ export const api = treaty<App>(location.origin, {
 
 export type Falha = { status: number; texto: string };
 
-type Resposta<T> = { data: T; error: { value: unknown } | null; response?: Response };
+type Resposta<T> = ({ data: T; error: null } | { data: null; error: { value: unknown } }) & { response?: Response };
 
 const semResposta = (): Falha => ({ status: 0, texto: mensagemDeErro(0, null, null) });
 
@@ -27,8 +27,8 @@ export async function pedir<T>(
     // A resposta começou, mas veio cortada ou ilegível.
     return { dados: null, falha: semResposta() };
   }
-  const { data, error, response } = resposta;
-  if (!error) return { dados: data, falha: null };
+  if (!resposta.error) return { dados: resposta.data, falha: null };
+  const { error, response } = resposta;
   // Sem rede, o Eden devolve um 503 próprio, mas sem `response`.
   if (!response) return { dados: null, falha: semResposta() };
   const { status, headers } = response;

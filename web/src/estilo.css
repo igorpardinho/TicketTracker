@@ -2,10 +2,15 @@
   --bancada: #93a8a0;
   --branca: #fafcfd;
   --amarela: #ffe27a;
+  --dobra: #d3dee2;
   --carbono: #25318a;
   --impresso: #2f6157;
   --numerador: #c3202f;
   --tinta-da-bancada: #10231d;
+  --carimbo-aberto: #2c4bb0;
+  --carimbo-em-andamento: #7a3f9c;
+  --carimbo-resolvido: #187447;
+  --carimbo-fechado: var(--numerador);
 }
 
 * {
