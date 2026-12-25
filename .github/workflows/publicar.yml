@@ -1,0 +1,84 @@
+name: Publicar
+
+# Publica em um ambiente: prepara o banco, sobe em endereço reservado, confere e só então libera para o público.
+on:
+  workflow_call:
+    inputs:
+      ambiente:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Em produção, o ambiente exige aprovação: o job espera aqui, antes de receber qualquer segredo.
+    environment:
+      name: ${{ inputs.ambiente }}
+      url: ${{ steps.liberar.outputs.endereco }}
+    concurrency:
+      group: publicar-${{ inputs.ambiente }}
+      cancel-in-progress: false
+    steps:
+      - name: Confere a configuração do ambiente
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          ENDERECO: ${{ vars.ENDERECO }}
+        run: |
+          for nome in VERCEL_TOKEN VERCEL_AUTOMATION_BYPASS_SECRET DATABASE_URL VERCEL_ORG_ID VERCEL_PROJECT_ID ENDERECO; do
+            [ -n "${!nome}" ] || { echo "::error::Falta $nome neste ambiente. Veja docs/publicacao.md"; falta=1; }
+          done
+          exit "${falta:-0}"
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+      - run: npm install --global vercel@69.10.0
+      - run: bun run build
+      - name: Empacota
+        env:
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+        run: bun scripts/empacotar.ts
+      - name: Prepara o banco desta versão
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: bun scripts/preparar-publicacao.ts "${GITHUB_SHA::12}"
+      - name: Sobe em endereço reservado
+        id: subir
+        working-directory: publicacao
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+        run: |
+          vercel deploy --prebuilt --prod --skip-domain --yes > subida.txt
+          endereco=$(grep -oE 'https://[a-z0-9-]+\.vercel\.app' subida.txt | sed -n 1p)
+          [ -n "$endereco" ] || { cat subida.txt; exit 1; }
+          echo "endereco=$endereco" >> "$GITHUB_OUTPUT"
+      - name: Confere pela internet
+        env:
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          RESERVADO: ${{ steps.subir.outputs.endereco }}
+        run: bun scripts/conferir-publicacao.ts "$RESERVADO"
+      - name: Libera para o público
+        id: liberar
+        working-directory: publicacao
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          RESERVADO: ${{ steps.subir.outputs.endereco }}
+          ENDERECO: ${{ vars.ENDERECO }}
+        run: |
+          vercel promote "$RESERVADO" --yes
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors "$ENDERECO/health"
+          echo "endereco=$ENDERECO" >> "$GITHUB_OUTPUT"

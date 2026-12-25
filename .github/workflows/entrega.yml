@@ -1,0 +1,31 @@
+name: Entrega
+
+# Toda mudança na main: testes, depois dev, depois a sua aprovação, depois produção.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    uses: ./.github/workflows/ci.yml
+
+  # A variável ENTREGA do repositório liga cada etapa: vazia só testa, "dev" publica em dev, "producao" vai até o fim.
+  dev:
+    needs: testes
+    if: github.ref == 'refs/heads/main' && (vars.ENTREGA == 'dev' || vars.ENTREGA == 'producao')
+    uses: ./.github/workflows/publicar.yml
+    with:
+      ambiente: dev
+    secrets: inherit
+
+  producao:
+    needs: dev
+    if: github.ref == 'refs/heads/main' && vars.ENTREGA == 'producao'
+    uses: ./.github/workflows/publicar.yml
+    with:
+      ambiente: producao
+    secrets: inherit

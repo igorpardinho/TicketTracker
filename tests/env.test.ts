@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { loadEnv } from "../src/env";
+import { loadEnv, loadEnvDemonstracao } from "../src/env";
 
 const databaseUrl = "postgres://u:p@localhost/db";
 
@@ -40,4 +40,34 @@ test.each([
   expect(loadEnv({ DATABASE_URL: databaseUrl, [variavel]: "true" })[campo]).toBe(true);
   expect(loadEnv({ DATABASE_URL: databaseUrl, [variavel]: "false" })[campo]).toBe(false);
   expect(() => loadEnv({ DATABASE_URL: databaseUrl, [variavel]: "sim" })).toThrow(variavel);
+});
+
+test("a demonstração exige segredos longos e prefere a conexão direta do banco", () => {
+  const env = {
+    DATABASE_URL: "postgres://pooler/x",
+    DATABASE_URL_UNPOOLED: "postgres://direto/x",
+    DEMONSTRACAO_SEGREDO: "a".repeat(32),
+    CRON_SECRET: "b".repeat(32),
+  };
+  expect(loadEnvDemonstracao(env)).toEqual({
+    databaseUrl: "postgres://direto/x",
+    segredo: "a".repeat(32),
+    segredoDaLimpeza: "b".repeat(32),
+  });
+  expect(loadEnvDemonstracao({ ...env, DATABASE_URL_UNPOOLED: undefined }).databaseUrl).toBe("postgres://pooler/x");
+  expect(() => loadEnvDemonstracao({ ...env, DATABASE_URL: "", DATABASE_URL_UNPOOLED: "" })).toThrow("DATABASE_URL");
+  for (const nome of ["DEMONSTRACAO_SEGREDO", "CRON_SECRET"]) {
+    expect(() => loadEnvDemonstracao({ ...env, [nome]: undefined })).toThrow(nome);
+    const curto = "curto-demais";
+    const falha = (() => {
+      try {
+        loadEnvDemonstracao({ ...env, [nome]: curto });
+      } catch (error) {
+        return String(error);
+      }
+    })();
+    expect(falha).toContain(nome);
+    // O valor não pode ir para o log da publicação.
+    expect(falha).not.toContain(curto);
+  }
 });
