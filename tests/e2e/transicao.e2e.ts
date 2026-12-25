@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { comSessao, titulo } from "./ajuda";
 
 const fichas = (page: Page) => page.getByRole("list", { name: "Chamados" }).getByRole("link");
+const canhotos = (page: Page) => page.getByRole("list", { name: "Meus chamados" }).getByRole("link");
 const branca = (page: Page) => page.getByRole("region", { name: "Via do solicitante" });
 
 type Troca = { antes: string[]; depois: string[] };
@@ -36,6 +37,18 @@ test("a ficha clicada cresce até virar a folha, e volta ao lugar", async ({ pag
   // Acabada a transição, ninguém continua marcado.
   await expect.poll(() => page.evaluate<number>(`[...document.querySelectorAll("a, section")]
     .filter((e) => getComputedStyle(e).viewTransitionName !== "none").length`)).toBe(0);
+});
+
+test("o canhoto também cresce até virar a folha, e volta à pilha", async ({ page }) => {
+  const trocas = await anotarTransicoes(page);
+  await comSessao(page, "ana");
+  await page.goto("/canhotos");
+  await canhotos(page).first().click();
+  await expect(titulo(page, "Ordem de serviço nº 0003")).toBeFocused();
+  expect(await trocas()).toEqual([{ antes: ["/ficha/3"], depois: ["Ordem de serviço"] }]);
+  await page.getByRole("link", { name: "Voltar para meus chamados" }).click();
+  await expect(canhotos(page).first()).toBeFocused();
+  expect((await trocas()).slice(1)).toEqual([{ antes: ["Ordem de serviço"], depois: ["/ficha/3"] }]);
 });
 
 test("a folha abre preenchida com o que a fila já sabia", async ({ page }) => {
@@ -156,4 +169,14 @@ test("em um navegador sem transições, a ida e a volta funcionam igual", async 
   await expect(titulo(page, "Ordem de serviço nº 0004")).toBeFocused();
   await page.getByRole("link", { name: "Voltar para a fila" }).click();
   await expect(fichas(page).first()).toBeFocused();
+});
+
+test("com movimento reduzido, o canhoto abre a ficha na hora", async ({ page }) => {
+  const trocas = await anotarTransicoes(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await comSessao(page, "ana");
+  await page.goto("/canhotos");
+  await canhotos(page).first().click();
+  await expect(titulo(page, "Ordem de serviço nº 0003")).toBeFocused();
+  expect(await trocas()).toEqual([]);
 });

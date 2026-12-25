@@ -10,11 +10,17 @@ export const api = treaty<App>(location.origin, {
   onRequest: () => ({ signal: AbortSignal.timeout(LIMITE_MS) }),
 });
 
-export type Falha = { status: number; texto: string };
+// `campos`: os que a API recusou, em um 422.
+export type Falha = { status: number; texto: string; campos: string[] };
 
 type Resposta<T> = ({ data: T; error: null } | { data: null; error: { value: unknown } }) & { response?: Response };
 
-const semResposta = (): Falha => ({ status: 0, texto: mensagemDeErro(0, null, null) });
+const semResposta = (): Falha => ({ status: 0, texto: mensagemDeErro(0, null, null), campos: [] });
+
+function camposRecusados(corpo: unknown) {
+  const campos = corpo && typeof corpo === "object" && "campos" in corpo ? corpo.campos : [];
+  return Array.isArray(campos) ? campos.map(String) : [];
+}
 
 // Espera a chamada e devolve os dados ou a falha já em texto de tela. Nunca lança.
 export async function pedir<T>(
@@ -32,5 +38,6 @@ export async function pedir<T>(
   // Sem rede, o Eden devolve um 503 próprio, mas sem `response`.
   if (!response) return { dados: null, falha: semResposta() };
   const { status, headers } = response;
-  return { dados: null, falha: { status, texto: mensagemDeErro(status, error.value, headers.get("retry-after")) } };
+  const texto = mensagemDeErro(status, error.value, headers.get("retry-after"));
+  return { dados: null, falha: { status, texto, campos: camposRecusados(error.value) } };
 }

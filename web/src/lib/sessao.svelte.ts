@@ -1,6 +1,6 @@
 import { api, pedir } from "./api";
 import { memoria } from "./memoria";
-import { rascunhos } from "./rascunhos";
+import { aberturas, respostas } from "./rascunhos";
 import type { Usuario } from "./rotas";
 
 class Sessao {
@@ -30,7 +30,8 @@ class Sessao {
   async sair() {
     const { falha } = await pedir(api.auth.logout.post());
     if (!falha) {
-      rascunhos.apagarTudo();
+      respostas.apagarTudo();
+      aberturas.apagarTudo();
       this.venceu();
     }
     return falha?.texto ?? null;
