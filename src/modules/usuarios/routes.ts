@@ -1,18 +1,18 @@
 import { Elysia, t } from "elysia";
 import type { Db } from "../../db";
 import { autenticacao } from "../auth/plugin";
-import { definirAtivo, redefinirSenha } from "../auth/service";
+import { cadastrarUsuario, definirAtivo, redefinirSenha } from "../auth/service";
 import { idModel } from "../model";
 import { mudancaDeAtivoModel, novoUsuarioModel, redefinicaoDeSenhaModel, usuarioModel } from "./model";
-import { criarUsuario, listarUsuarios } from "./service";
+import { listarUsuarios } from "./service";
 
 export const usuariosRoutes = (db: Db) =>
   new Elysia({ prefix: "/usuarios" })
     .use(autenticacao(db))
-    .post("/", async ({ body, set }) => {
-      const usuario = await criarUsuario(db, body);
+    .post("/", async ({ body, usuario, set }) => {
+      const cadastrado = await cadastrarUsuario(db, usuario.id, body);
       set.status = 201;
-      return usuario;
+      return cadastrado;
     }, {
       perfis: ["admin"],
       body: novoUsuarioModel,

@@ -1,5 +1,5 @@
 import { asc } from "drizzle-orm";
-import type { Db } from "../../db";
+import type { Conexao, Db } from "../../db";
 import { usuarios } from "../../db/schema";
 
 export type NovoUsuario = Omit<typeof usuarios.$inferInsert, "senhaHash"> & { senha: string };
@@ -24,8 +24,14 @@ export const camposPublicos = {
   ativo: usuarios.ativo,
 };
 
-export async function criarUsuario(db: Db, { nome, email, perfil, senha }: NovoUsuario) {
-  const senhaHash = await Bun.password.hash(senha);
+// Sem conferir quem pede: é o que o terminal usa para criar o primeiro admin. A API usa `cadastrarUsuario`.
+export const criarUsuario = async (db: Db, { senha, ...dados }: NovoUsuario) =>
+  inserirUsuario(db, { ...dados, senhaHash: await Bun.password.hash(senha) });
+
+export async function inserirUsuario(
+  db: Conexao,
+  { nome, email, perfil, senhaHash }: Omit<NovoUsuario, "senha"> & { senhaHash: string },
+) {
   try {
     const [usuario] = await db
       .insert(usuarios)
