@@ -3,23 +3,32 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun --watch src/index.ts",
+    "dev": "bun scripts/dev.ts",
+    "dev:api": "bun --watch src/index.ts",
+    "build": "bun --bun vite build --config web/vite.config.ts",
     "start": "bun src/index.ts",
     "test": "bun test --parallel",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && svelte-check --tsconfig web/tsconfig.json",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "admin:criar": "bun scripts/criar-admin.ts"
   },
   "dependencies": {
+    "@elysiajs/eden": "1.4.9",
     "@elysiajs/openapi": "1.4.17",
+    "@fontsource-variable/archivo": "5.3.1",
     "drizzle-orm": "0.45.4",
     "elysia": "1.4.34",
     "postgres": "^3.4.0"
   },
   "devDependencies": {
+    "@sveltejs/ts-content-mapper": "0.2.2",
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
     "@types/bun": "^1.5.0",
     "drizzle-kit": "0.31.11",
-    "typescript": "^7.1.2"
+    "svelte": "5.63.0",
+    "svelte-check": "4.8.2",
+    "typescript": "^7.1.2",
+    "vite": "8.4.6"
   }
 }
