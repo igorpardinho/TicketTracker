@@ -6,3 +6,5 @@ export function createDb(url: string) {
   const client = postgres(url, { onnotice: () => {} });
   return { client, db: drizzle(client, { schema }) };
 }
+
+export type Db = ReturnType<typeof createDb>["db"];

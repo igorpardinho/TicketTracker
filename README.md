@@ -25,3 +25,12 @@ A API sobe em http://localhost:3000, com a documentação em `/openapi`.
 | `bun run typecheck` | Verifica os tipos |
 | `bun run db:generate` | Gera uma migration a partir de `src/db/schema.ts` |
 | `bun run db:migrate` | Aplica as migrations |
+
+## Endpoints
+| Rota | Quem acessa |
+|---|---|
+| `POST /auth/login` | Todos |
+| `POST /auth/logout` | Todos |
+| `GET /auth/eu` | Usuário com login |
+
+A sessão fica em um cookie `HttpOnly` e dura 7 dias. Em produção, use HTTPS e `COOKIE_SECURE=true`.

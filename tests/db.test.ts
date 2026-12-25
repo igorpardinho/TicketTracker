@@ -1,42 +1,20 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
-import { migrate } from "drizzle-orm/postgres-js/migrator";
-import postgres from "postgres";
-import { createDb } from "../src/db";
 import { chamados, usuarios } from "../src/db/schema";
-import { loadEnv } from "../src/env";
+import { abrirBancoDeTeste } from "./helpers/banco";
 
-// Banco próprio dos testes, recriado a cada execução; o de desenvolvimento não é tocado.
-const TEST_DB = "ticket_tracker_test";
-const adminUrl = loadEnv(process.env).databaseUrl;
-const testUrl = new URL(adminUrl);
-testUrl.pathname = `/${TEST_DB}`;
-
-let conn: ReturnType<typeof createDb>;
+let banco: Awaited<ReturnType<typeof abrirBancoDeTeste>>;
 
 beforeAll(async () => {
-  if (new URL(adminUrl).pathname === testUrl.pathname) {
-    throw new Error(`DATABASE_URL não pode apontar para ${TEST_DB}`);
-  }
-  const admin = postgres(adminUrl, { max: 1, onnotice: () => {} });
-  await admin.unsafe(`DROP DATABASE IF EXISTS ${TEST_DB} WITH (FORCE)`);
-  await admin.unsafe(`CREATE DATABASE ${TEST_DB}`);
-  await admin.end();
-  conn = createDb(testUrl.href);
-  await migrate(conn.db, { migrationsFolder: "drizzle" });
+  banco = await abrirBancoDeTeste();
 });
-
-afterAll(() => conn?.client.end());
-
-beforeEach(async () => {
-  await conn.db.delete(chamados);
-  await conn.db.delete(usuarios);
-});
+afterAll(() => banco?.fechar());
+beforeEach(() => banco.limpar());
 
 async function criarUsuario(email = "ana@empresa.com") {
-  const [usuario] = await conn.db
+  const [usuario] = await banco.db
     .insert(usuarios)
-    .values({ nome: "Ana", email, perfil: "solicitante" })
+    .values({ nome: "Ana", email, perfil: "solicitante", senhaHash: "x" })
     .returning();
   return usuario!;
 }
@@ -52,7 +30,7 @@ async function codigoDoErro(operacao: PromiseLike<unknown>) {
 
 test("chamado nasce aberto e com o instante de criação", async () => {
   const { id } = await criarUsuario();
-  const [chamado] = await conn.db
+  const [chamado] = await banco.db
     .insert(chamados)
     .values({ titulo: "Impressora", descricao: "Não liga", usuarioId: id })
     .returning();
@@ -67,13 +45,13 @@ test("rejeita e-mail repetido, ignorando maiúsculas", async () => {
 });
 
 test("rejeita chamado de usuário inexistente", async () => {
-  const insert = conn.db.insert(chamados).values({ titulo: "x", descricao: "x", usuarioId: 999_999 });
+  const insert = banco.db.insert(chamados).values({ titulo: "x", descricao: "x", usuarioId: 999_999 });
   expect(await codigoDoErro(insert)).toBe("23503");
 });
 
 test("rejeita status fora da lista", async () => {
   const { id } = await criarUsuario();
-  const insert = conn.db
+  const insert = banco.db
     .insert(chamados)
     .values({ titulo: "x", descricao: "x", usuarioId: id, status: "invalido" as "aberto" });
   expect(await codigoDoErro(insert)).toBe("22P02");
@@ -81,7 +59,7 @@ test("rejeita status fora da lista", async () => {
 
 test("não exclui usuário com chamados", async () => {
   const { id } = await criarUsuario();
-  await conn.db.insert(chamados).values({ titulo: "x", descricao: "x", usuarioId: id });
-  expect(await codigoDoErro(conn.db.delete(usuarios).where(eq(usuarios.id, id)))).toMatch(/^(23001|23503)$/);
-  expect(await conn.db.select().from(chamados)).toHaveLength(1);
+  await banco.db.insert(chamados).values({ titulo: "x", descricao: "x", usuarioId: id });
+  expect(await codigoDoErro(banco.db.delete(usuarios).where(eq(usuarios.id, id)))).toMatch(/^(23001|23503)$/);
+  expect(await banco.db.select().from(chamados)).toHaveLength(1);
 });

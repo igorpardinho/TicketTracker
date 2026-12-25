@@ -9,5 +9,10 @@ export function loadEnv(source: Record<string, string | undefined>) {
     throw new Error(`PORT inválida: "${source.PORT}". Use um número de 1 a 65535.`);
   }
 
-  return { databaseUrl, port };
+  const cookieSecure = source.COOKIE_SECURE?.trim() || "true";
+  if (cookieSecure !== "true" && cookieSecure !== "false") {
+    throw new Error(`COOKIE_SECURE inválida: "${cookieSecure}". Use true ou false.`);
+  }
+
+  return { databaseUrl, port, cookieSeguro: cookieSecure === "true" };
 }

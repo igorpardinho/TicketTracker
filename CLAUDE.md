@@ -3,7 +3,7 @@
 API de gestão de chamados (help desk): Bun, Elysia, Drizzle ORM e PostgreSQL. Instalação no `README.md`.
 
 ## Comandos
-- `docker compose up -d --wait`: sobe o banco, exigido por `tests/db.test.ts`
+- `docker compose up -d --wait`: sobe o banco, exigido pelos testes
 - `bun run dev`: sobe a API
 - `bun test tests/env.test.ts`: roda um arquivo; `--watch` repete a cada alteração
 - `bun run test` e `bun run typecheck`: os dois precisam passar antes de cada commit
@@ -22,16 +22,20 @@ Nenhum comportamento novo ou correção de bug entra sem um teste que falhou ant
 
 ### Como testar
 - Os testes ficam em `tests/`, espelhando `src/`, com nomes em português que descrevem o comportamento.
-- Rotas: use `createApp().handle(new Request(...))`, sem abrir porta. Verifique status e corpo.
+- Rotas: use `createApp({ db, cookieSeguro }).handle(new Request(...))`, sem abrir porta. Verifique status e corpo.
 - Banco: use o Postgres real no banco `ticket_tracker_test`, nunca mocks do Drizzle nem o banco de desenvolvimento. Limpe as tabelas em `beforeEach`.
-- Ao criar o segundo arquivo de testes com banco, extraia a preparação de `tests/db.test.ts` para `tests/helpers/`.
+- Use `abrirBancoDeTeste()` (`tests/helpers/banco.ts`) para o banco e `criarCliente(db)` (`tests/helpers/api.ts`) para requisições e login.
+- Não rode dois processos de teste com banco ao mesmo tempo: eles recriam o mesmo `ticket_tracker_test`.
 - Em cada rota, cubra o caso de sucesso, entrada inválida e cada regra de negócio que possa rejeitar a operação.
 
 ## Arquitetura
 Estrutura atual:
 - `src/index.ts`: ponto de entrada; o único que lê `process.env` em `src/` e abre porta
-- `src/app.ts`: `createApp()` monta a API, sem efeitos colaterais
+- `src/app.ts`: `createApp({ db, cookieSeguro })` monta a API, sem efeitos colaterais
 - `src/env.ts`: valida as variáveis de ambiente
+- `src/erros.ts`: converte erros de domínio em status HTTP; registre aqui cada erro novo
+- `src/modules/auth/`: login, sessões e `plugin.ts`, que protege as rotas
+- `src/modules/usuarios/`: dados e regras de usuários
 - `src/db/schema.ts`: tabelas e enums; `src/db/index.ts`: `createDb(url)`
 - `drizzle/`: migrations geradas
 
@@ -43,7 +47,7 @@ Cada funcionalidade nova vira um módulo em `src/modules/<nome>/`:
 Regras:
 - Dependências seguem `routes → service → db`, nunca o inverso.
 - Passe dependências por parâmetro, como em `createApp({ db })` e `chamadosRoutes(db)`. Não crie conexões globais nem ao importar um módulo.
-- Um módulo usa outro pelo `service.ts`, não pelas rotas.
+- Um módulo usa outro por `service.ts`, `model.ts` ou `auth/plugin.ts`, nunca por `routes.ts`.
 - Não crie camada de repository, interfaces com uma só implementação nem abstrações para uso futuro.
 
 ## Patterns
@@ -58,7 +62,11 @@ Regras:
 
 ## Segurança
 - Segredos só no `.env`. Ao criar uma variável, atualize `src/env.ts` e `.env.example`.
-- Login e permissões ainda não foram definidos. Não os invente nem crie endpoints que dependam deles sem combinar antes.
+- Só admin cadastra usuários; não existe autocadastro.
+- Sessões ficam no banco, com o hash do token; o token só vai no cookie `HttpOnly`.
+- Toda rota nova declara `perfis: [...]` (de `auth/plugin.ts`) e tem testes para 401 e 403. Rota pública é exceção e precisa ser combinada.
+- Nunca devolva nem registre em log senha, hash ou token.
+- As permissões sobre chamados ainda não foram definidas. Combine antes de criar esses endpoints.
 
 ## Git
 Commits em português no padrão Conventional Commits (`feat:`, `fix:`, `docs:`), cada um com os testes do que altera.

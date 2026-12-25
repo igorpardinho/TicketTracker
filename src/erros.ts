@@ -1,0 +1,22 @@
+import { Elysia } from "elysia";
+import { CredenciaisInvalidasError, NaoAutenticadoError, SemPermissaoError } from "./modules/auth/service";
+import { EmailEmUsoError } from "./modules/usuarios/service";
+
+// Converte erros em respostas HTTP sem expor detalhes internos nem valores enviados.
+export const tratamentoDeErros = new Elysia({ name: "erros" }).onError({ as: "global" }, ({ code, error, status }) => {
+  if (error instanceof CredenciaisInvalidasError || error instanceof NaoAutenticadoError) {
+    return status(401, { erro: error.message });
+  }
+  if (error instanceof SemPermissaoError) return status(403, { erro: error.message });
+  if (error instanceof EmailEmUsoError) return status(409, { erro: error.message });
+
+  if (code === "VALIDATION" && error.type !== "response") {
+    const campos = [...new Set(error.all.map((e) => ("path" in e ? String(e.path).slice(1) : "")))].filter(Boolean);
+    return status(422, { erro: "Dados inválidos", campos });
+  }
+  if (code === "PARSE") return status(400, { erro: "Corpo da requisição inválido" });
+  if (code === "NOT_FOUND") return status(404, { erro: "Rota não encontrada" });
+
+  console.error(error);
+  return status(500, { erro: "Erro interno" });
+});
