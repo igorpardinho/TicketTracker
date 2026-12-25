@@ -1,12 +1,14 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import Aviso from "../componentes/Aviso.svelte";
   import Carimbo from "../componentes/Carimbo.svelte";
   import Conversa from "../componentes/Conversa.svelte";
   import Folha from "../componentes/Folha.svelte";
   import Resposta from "../componentes/Resposta.svelte";
+  import Situacao from "../componentes/Situacao.svelte";
   import { api, pedir } from "../lib/api";
-  import { Consulta } from "../lib/consulta.svelte";
-  import { conversaPublica } from "../lib/fila";
+  import { Consulta, mudarGuardado } from "../lib/consulta.svelte";
+  import { conversaPublica, type Chamado } from "../lib/fila";
   import { dataHora, numero } from "../lib/formato";
   import { seguirVolta } from "../lib/navegacao.svelte";
   import { telaInicial, type Usuario } from "../lib/rotas";
@@ -47,6 +49,31 @@
     return falha;
   }
 
+  let campoDaSituacao = $state<HTMLElement>();
+  let fraseDeFechado = $state<HTMLElement>();
+  let carimbada = $state<Chamado["status"]>();
+
+  async function pedirSituacao(status: Chamado["status"]) {
+    const resultado = await pedir(api.chamados({ id }).status.patch({ status }));
+    if (resultado.falha?.status === 401) sessao.venceu();
+    else if (resultado.falha) await consulta.refazer();
+    focarSeFechou();
+    return resultado;
+  }
+
+  function carimbar(chamado: Chamado) {
+    carimbada = chamado.status;
+    consulta.mudar(({ comentarios }) => ({ chamado, comentarios }));
+    mudarGuardado<Chamado[]>("chamados", (fila) => fila.map((c) => (c.id === chamado.id ? chamado : c)));
+    focarSeFechou();
+  }
+
+  // Ao fechar, os botões somem, e o foco que estava neles se perderia.
+  async function focarSeFechou() {
+    await tick();
+    if (document.activeElement === document.body) fraseDeFechado?.focus();
+  }
+
   const daEquipe = $derived(usuario.perfil !== "solicitante");
   const inexistente = $derived(consulta.falha?.status === 404);
   const dados = $derived(inexistente ? undefined : consulta.dados);
@@ -72,7 +99,7 @@
       {#if dados}
         {@render campos(dados.chamado)}
         <Conversa comentarios={conversaPublica(dados.comentarios)} vazia="Nenhuma resposta ainda." {novo} />
-        {#if fechado}<p class="aviso">Este chamado foi fechado e não recebe comentários.</p>{/if}
+        {#if fechado}<p class="aviso" tabindex="-1" bind:this={fraseDeFechado}>Este chamado foi fechado e não recebe comentários.</p>{/if}
         <Resposta
           chamadoId={id}
           usuarioId={usuario.id}
@@ -82,6 +109,14 @@
           {fechado}
           aoEnviar={(texto) => comentar(texto, false)}
         />
+        {#if daEquipe}
+          <Situacao
+            situacao={dados.chamado.status}
+            campo={campoDaSituacao}
+            aoPedir={pedirSituacao}
+            aoCarimbar={carimbar}
+          />
+        {/if}
       {/if}
     </Folha>
   </section>
@@ -114,7 +149,12 @@
     <div class="linha"><dt>Descrição</dt><dd class="descricao">{chamado.descricao}</dd></div>
     <div class="linha situacao">
       <dt>Situação</dt>
-      <dd aria-live="polite"><Carimbo situacao={chamado.status} tamanho="ficha" /></dd>
+      <!-- Para a equipe, quem anuncia a mudança é o texto junto aos botões. -->
+      <dd aria-live={daEquipe ? undefined : "polite"} bind:this={campoDaSituacao}>
+        {#key chamado.status}
+          <Carimbo situacao={chamado.status} tamanho="ficha" bate={carimbada === chamado.status} />
+        {/key}
+      </dd>
     </div>
   </dl>
 {/snippet}

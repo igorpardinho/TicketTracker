@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { contornoDaFolha, riscoDeCaneta } from "../../web/src/lib/contorno";
+import { contornoDaFolha, riscoDeCaneta, contornoDaBorracha } from "../../web/src/lib/contorno";
 
 const folha = { largura: 520, altura: 700, canto: 16, semente: 11 };
 const botao = { largura: 118, altura: 44, semente: 7 };
@@ -33,4 +33,13 @@ test.each([0, 118])("o risco da caneta com %p de largura só tem números válid
   const d = riscoDeCaneta({ ...botao, largura });
   expect(d).toStartWith("M");
   expect(d).not.toMatch(/NaN|Infinity/);
+});
+
+test("a borda da borracha é fechada, repetível e sem números inválidos", () => {
+  for (const tamanho of [{ largura: 180, altura: 46 }, { largura: 0, altura: 0 }]) {
+    const d = contornoDaBorracha({ ...tamanho, semente: 91 });
+    expect(d).toMatch(/^M.*Z$/);
+    expect(d).not.toMatch(/NaN|Infinity/);
+    expect(contornoDaBorracha({ ...tamanho, semente: 91 })).toBe(d);
+  }
 });

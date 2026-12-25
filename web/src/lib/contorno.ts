@@ -53,3 +53,19 @@ export function riscoDeCaneta(
     `L${p(0, raio)}Q${p(0, -1)} ${p(raio + 14, -1)}`,
   ].join("");
 }
+
+// Bloco de borracha cortado à mão: um retângulo com a borda levemente irregular.
+export function contornoDaBorracha(
+  { largura: w, altura: h, semente }: { largura: number; altura: number; semente: number },
+) {
+  const sortear = sorteio(semente);
+  const pontos: string[] = [];
+  const marcar = (x: number, y: number) =>
+    pontos.push(`${n(x + (sortear() - 0.5) * 3.6)} ${n(y + (sortear() - 0.5) * 3.6)}`);
+  marcar(0, 0);
+  for (let x = 11; x < w - 4; x += 11) marcar(x, 0);
+  for (let y = 4; y < h - 3; y += 9) marcar(w, y);
+  for (let x = w - 5; x > 4; x -= 11) marcar(x, h);
+  for (let y = h - 4; y > 3; y -= 9) marcar(0, y);
+  return `M${pontos.join("L")}Z`;
+}

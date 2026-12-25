@@ -1,7 +1,12 @@
 <script lang="ts">
   import { daSituacao, type Situacao } from "../lib/fila";
 
-  let { situacao, tamanho }: { situacao: Situacao; tamanho: "ficha" | "tira" } = $props();
+  // `bate`: a pessoa acabou de carimbar.
+  let { situacao, tamanho, bate = false }: {
+    situacao: Situacao;
+    tamanho: "ficha" | "tira";
+    bate?: boolean;
+  } = $props();
 </script>
 
 {#if tamanho === "ficha"}
@@ -15,7 +20,7 @@
     </filter>
   </svg>
 {/if}
-<span class={[tamanho, situacao]}>{daSituacao(situacao).texto}</span>
+<span class={[tamanho, situacao, { bate }]}>{daSituacao(situacao).texto}</span>
 
 <style>
   svg {
@@ -46,6 +51,17 @@
     rotate: -4deg;
     filter: url(#tinta);
     mix-blend-mode: multiply;
+  }
+
+  .bate {
+    animation: bater 0.16s ease-out;
+  }
+
+  @keyframes bater {
+    from {
+      opacity: 0.3;
+      scale: 1.12;
+    }
   }
 
   .aberto {

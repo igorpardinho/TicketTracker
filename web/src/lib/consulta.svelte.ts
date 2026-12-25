@@ -4,6 +4,14 @@ import { sessao } from "./sessao.svelte";
 
 const INTERVALO_MS = 15_000;
 
+type Guardado<T> = { dados: T; em: Date };
+
+// Aplica uma mudança ao que uma tela fechada guardou, para ela reabrir já em dia.
+export function mudarGuardado<T>(chave: string, aplicar: (dados: T) => T) {
+  const guardado = memoria.ler<Guardado<T>>(chave);
+  if (guardado) memoria.guardar(chave, { ...guardado, dados: aplicar(guardado.dados) });
+}
+
 type Resultado<T> = { dados: T; falha: null } | { dados: null; falha: Falha };
 
 // Busca dados da API e os mantém em dia enquanto a tela está aberta. Uma falha não apaga o que já veio.
@@ -23,7 +31,7 @@ export class Consulta<T> {
     this.#chave = chave;
     this.#buscar = buscar;
     this.#pararSeNaoExiste = pararSeNaoExiste;
-    const guardado = memoria.ler<{ dados: T; em: Date }>(chave);
+    const guardado = memoria.ler<Guardado<T>>(chave);
     this.dados = guardado?.dados;
     this.atualizadaEm = guardado?.em;
   }
@@ -66,7 +74,7 @@ export class Consulta<T> {
   mudar(aplicar: (dados: T) => T) {
     if (this.dados === undefined) return;
     this.dados = aplicar(this.dados);
-    memoria.guardar(this.#chave, { dados: this.dados, em: this.atualizadaEm });
+    mudarGuardado(this.#chave, aplicar);
     if (this.#ativa) this.refazer();
   }
 
