@@ -10,6 +10,7 @@
   import Entrar from "./telas/Entrar.svelte";
   import Ficha from "./telas/Ficha.svelte";
   import Fila from "./telas/Fila.svelte";
+  import Senha from "./telas/Senha.svelte";
   import SemConexao from "./telas/SemConexao.svelte";
 
   const destino = $derived(resolver(navegacao.endereco, sessao.usuario));
@@ -66,6 +67,8 @@
           <Canhotos />
         {:else if destino.tela === "abrir"}
           <Abrir usuario={sessao.usuario} />
+        {:else if destino.tela === "senha"}
+          <Senha usuario={sessao.usuario} />
         {:else if destino.tela === "ficha"}
           {#key destino.id}
             <Ficha id={destino.id} usuario={sessao.usuario} />

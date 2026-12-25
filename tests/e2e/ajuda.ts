@@ -1,5 +1,6 @@
 import { expect, request, test, type Locator, type Page } from "@playwright/test";
 import type { Situacao } from "../../web/src/lib/fila";
+import type { Perfil } from "../../web/src/lib/rotas";
 
 export const SENHA = "senha-de-teste-1";
 
@@ -76,4 +77,20 @@ export async function puxarVia(page: Page) {
   // Perto do alto: a aba tem a altura da folha, e clicar no meio rolaria a página.
   await abaDaVia(page).click({ position: { x: 20, y: 40 } });
   await expect(abaDaVia(page)).toHaveAccessibleName("Guardar a via interna");
+}
+
+// Uma conta só para o teste, com a senha de sempre. Use apenas em `escrita/`.
+// `login` serve a `comSessao` e às outras ajudas que recebem um nome.
+export async function criarConta(nome: string, perfil: Perfil = "solicitante"): Promise<{ id: number; login: string }> {
+  const login = `conta-${crypto.randomUUID().slice(0, 8)}`;
+  const dados = { nome, email: `${login}@empresa.com`, perfil, senha: SENHA };
+  const { id } = await chamarComo("renata", "post", "/usuarios", dados);
+  return { id, login };
+}
+
+// Uma sessão à parte, como a de outro aparelho. `entrada` é o status do login; `eu`, o de agora.
+export async function outroAparelho(login: string, senha = SENHA) {
+  const contexto = await request.newContext({ baseURL: test.info().project.use.baseURL });
+  const resposta = await contexto.post("/auth/login", { data: { email: `${login}@empresa.com`, senha } });
+  return { entrada: resposta.status(), eu: async () => (await contexto.get("/auth/eu")).status() };
 }

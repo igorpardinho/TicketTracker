@@ -1,6 +1,8 @@
 <script lang="ts">
+  import type { FullAutoFill } from "svelte/elements";
+
   // Um campo do formulário de papel, com uma linha ou várias.
-  let { rotulo, valor, maximo, erro, dica, travado, linhas = false, aoMudar }: {
+  let { rotulo, valor, maximo, erro, dica, travado, linhas = false, tipo = "text", autocompletar = "off", aoMudar }: {
     rotulo: string;
     valor: string;
     maximo: number;
@@ -8,6 +10,9 @@
     dica: string;
     travado: boolean;
     linhas?: boolean;
+    // Só valem para o campo de uma linha.
+    tipo?: "text" | "email" | "password";
+    autocompletar?: FullAutoFill;
     aoMudar: (valor: string) => void;
   } = $props();
 
@@ -31,7 +36,7 @@
 {#if linhas}
   <textarea {...comuns} bind:this={campo}></textarea>
 {:else}
-  <input type="text" autocomplete="off" {...comuns} bind:this={campo} />
+  <input type={tipo} autocomplete={autocompletar} {...comuns} bind:this={campo} />
 {/if}
 <p id="{id}-dica" class={{ erro }} aria-live="polite">{erro || dica}</p>
 
