@@ -2,12 +2,17 @@
   import type { Snippet } from "svelte";
   import { riscoDeCaneta } from "../lib/contorno";
 
-  let { tipo = "button", ocupado = false, aoClicar, children }: {
+  let { tipo = "button", ocupado = false, nome, aoClicar, children }: {
     tipo?: "submit" | "button";
     ocupado?: boolean;
+    // Para o leitor de tela, quando o texto sozinho não diz de quem é a ação. Deve começar pelo texto.
+    nome?: string;
     aoClicar?: () => void;
     children: Snippet;
   } = $props();
+
+  let botao = $state<HTMLButtonElement>();
+  export const focar = () => botao?.focus();
 
   let largura = $state(0);
   let altura = $state(0);
@@ -25,9 +30,11 @@
 <button
   type={tipo}
   aria-disabled={ocupado}
+  aria-label={nome}
   onclick={clicar}
   onpointerenter={(evento) => evento.pointerType === "mouse" && riscar()}
   onfocus={(evento) => evento.currentTarget.matches(":focus-visible") && riscar()}
+  bind:this={botao}
   bind:offsetWidth={largura}
   bind:offsetHeight={altura}
 >

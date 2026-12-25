@@ -3,7 +3,7 @@
   import Aviso from "../componentes/Aviso.svelte";
   import BotaoCaneta from "../componentes/BotaoCaneta.svelte";
   import Campo from "../componentes/Campo.svelte";
-  import Conta from "../componentes/Conta.svelte";
+  import Conta, { type Painel } from "../componentes/Conta.svelte";
   import Folha from "../componentes/Folha.svelte";
   import { avisoDeLimite } from "../lib/abertura";
   import { api, pedir } from "../lib/api";
@@ -16,6 +16,12 @@
 
   const consulta = new Consulta("contas", () => pedir(api.usuarios.get()));
   $effect(() => consulta.iniciar());
+
+  // Só um painel fica aberto por vez, em toda a lista.
+  let aberto = $state.raw<{ id: number; painel: Painel } | null>(null);
+
+  const trocarNaLista = (conta: Usuario) =>
+    consulta.mudar((lista) => lista.map((c) => (c.id === conta.id ? conta : c)));
 
   // O cadastro, com a senha, fica só aqui e some com a tela.
   const VAZIA: NovaConta = { nome: "", email: "", perfil: "solicitante", senha: "" };
@@ -95,7 +101,14 @@
     {#if consulta.dados}
       <ul aria-label="Contas">
         {#each consulta.dados as conta (conta.id)}
-          <Conta {conta} propria={conta.id === usuario.id} />
+          <Conta
+            {conta}
+            propria={conta.id === usuario.id}
+            aberto={aberto?.id === conta.id ? aberto.painel : null}
+            aoAbrir={(painel) => (aberto = painel && { id: conta.id, painel })}
+            aoMudar={trocarNaLista}
+            aoConferir={() => consulta.refazer()}
+          />
         {/each}
       </ul>
     {/if}
