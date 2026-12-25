@@ -4,6 +4,7 @@ import type { usuarioModel } from "../../../src/modules/usuarios/model";
 export type Usuario = Static<typeof usuarioModel>;
 export type Perfil = Usuario["perfil"];
 export type Tela = "entrar" | "fila" | "canhotos" | "abrir" | "ficha" | "contas" | "senha";
+export type Destino = { tela: Tela; id?: number };
 
 const TODOS: Perfil[] = ["solicitante", "atendente", "admin"];
 const EQUIPE: Perfil[] = ["atendente", "admin"];
@@ -34,7 +35,7 @@ function encontrar(caminho: string): { tela: Tela; id?: number; perfis: Perfil[]
 }
 
 // Diz qual tela mostrar em um endereço ou para onde levar a pessoa.
-export function resolver(caminho: string, usuario: Usuario | null): { tela: Tela; id?: number } | { ir: string } {
+export function resolver(caminho: string, usuario: Usuario | null): Destino | { ir: string } {
   const destino = encontrar(caminho);
   if (!usuario) {
     if (caminho === "/entrar") return { tela: "entrar" };
@@ -42,6 +43,12 @@ export function resolver(caminho: string, usuario: Usuario | null): { tela: Tela
   }
   if (!destino?.perfis.includes(usuario.perfil)) return { ir: telaInicial(usuario.perfil) };
   return destino.id === undefined ? { tela: destino.tela } : { tela: destino.tela, id: destino.id };
+}
+
+export function tituloDaTela({ tela, id }: Destino) {
+  if (tela === "entrar") return "Entrar";
+  if (tela === "ficha") return `Chamado nº ${id}`;
+  return TELAS.find((t) => t.tela === tela)!.texto;
 }
 
 // `volta` vem da URL, então só vale se for uma tela deste front que a pessoa pode abrir.

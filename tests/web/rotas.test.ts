@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { destinoSeguro, linksDoMenu, resolver, telaInicial, type Perfil, type Usuario } from "../../web/src/lib/rotas";
+import { destinoSeguro, linksDoMenu, resolver, telaInicial, tituloDaTela, type Perfil, type Usuario } from "../../web/src/lib/rotas";
 
 const com = (perfil: Perfil): Usuario => ({ id: 1, nome: "Ana", email: "ana@empresa.com", perfil, ativo: true });
 
@@ -72,4 +72,10 @@ test("o menu mostra só o que o perfil acessa", () => {
   expect(textos("solicitante")).toEqual(["Meus chamados", "Abrir chamado", "Trocar senha"]);
   expect(textos("atendente")).toEqual(["Fila", "Trocar senha"]);
   expect(textos("admin")).toEqual(["Fila", "Contas", "Trocar senha"]);
+});
+
+test("cada tela tem o seu título", () => {
+  expect(tituloDaTela({ tela: "entrar" })).toBe("Entrar");
+  expect(tituloDaTela({ tela: "canhotos" })).toBe("Meus chamados");
+  expect(tituloDaTela({ tela: "ficha", id: 48 })).toBe("Chamado nº 48");
 });

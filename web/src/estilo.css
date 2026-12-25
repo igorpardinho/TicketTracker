@@ -12,7 +12,9 @@
   box-sizing: border-box;
 }
 
-html {
+/* A sombra da folha passa da borda em telas estreitas. O corte só vale com os dois. */
+html,
+body {
   overflow-x: clip;
 }
 
