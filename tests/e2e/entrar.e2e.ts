@@ -1,3 +1,4 @@
+import { readdir, readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { botaoEntrar as botao, comSessao, email, entrar, larguraQueSobra, preencher, senha, SENHA, titulo } from "./ajuda";
 
@@ -16,6 +17,18 @@ for (const [nome, caminho, texto] of [
     await expect(titulo(page, texto)).toBeFocused();
   });
 }
+
+test("a instalação normal não tem a capa da demonstração", async ({ page }) => {
+  await page.goto("/entrar");
+  await expect(titulo(page, "Entrar")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ana, solicitante" })).toHaveCount(0);
+  const pasta = "web/dist/assets";
+  for (const arquivo of (await readdir(pasta)).filter((nome) => nome.endsWith(".js"))) {
+    const codigo = await readFile(`${pasta}/${arquivo}`, "utf8");
+    expect(codigo).not.toContain("Entre e mexa à vontade");
+    expect(codigo).not.toContain("demonstracao");
+  }
+});
 
 test("o menu mostra só o que o perfil acessa e marca a tela atual", async ({ page, browser }) => {
   await page.goto("/");

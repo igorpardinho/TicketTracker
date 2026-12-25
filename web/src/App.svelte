@@ -5,6 +5,7 @@
   import { destinoSeguro, resolver, tituloDaTela } from "./lib/rotas";
   import { sessao } from "./lib/sessao.svelte";
   import Abrir from "./telas/Abrir.svelte";
+  import Capa from "./telas/Capa.svelte";
   import Canhotos from "./telas/Canhotos.svelte";
   import Contas from "./telas/Contas.svelte";
   import Entrar from "./telas/Entrar.svelte";
@@ -55,7 +56,8 @@
   <SemConexao />
 {:else if !("ir" in destino)}
   {#if destino.tela === "entrar"}
-    <Entrar />
+    <!-- Decidido na compilação: a instalação normal nem recebe a capa. -->
+    {#if import.meta.env.VITE_DEMONSTRACAO}<Capa />{:else}<Entrar />{/if}
   {:else if sessao.usuario}
     <!-- Outra pessoa pode ter entrado em outra aba: nada do que a primeira via continua. -->
     {#key sessao.usuario.id}
