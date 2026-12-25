@@ -57,3 +57,6 @@ export function filaVazia(
   if (!ver) return { texto: "Nenhum chamado ainda. Eles aparecem aqui quando alguém abrir o primeiro." };
   return { texto: `Nenhum chamado ${daSituacao(situacao).texto.toLowerCase()}.`, ver };
 }
+
+// O que o solicitante lê. A API já não manda os internos para ele; isto é para a via branca da equipe.
+export const conversaPublica = (comentarios: Comentario[]) => comentarios.filter((c) => !c.interno);

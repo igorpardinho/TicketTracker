@@ -6,6 +6,7 @@
   import { sessao } from "./lib/sessao.svelte";
   import EmBreve from "./telas/EmBreve.svelte";
   import Entrar from "./telas/Entrar.svelte";
+  import Ficha from "./telas/Ficha.svelte";
   import Fila from "./telas/Fila.svelte";
   import SemConexao from "./telas/SemConexao.svelte";
 
@@ -49,6 +50,10 @@
     <main>
       {#if destino.tela === "fila"}
         <Fila />
+      {:else if destino.tela === "ficha"}
+        {#key destino.id}
+          <Ficha id={destino.id} usuario={sessao.usuario} />
+        {/key}
       {:else}
         <EmBreve {titulo} />
       {/if}

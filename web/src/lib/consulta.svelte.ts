@@ -27,7 +27,8 @@ export class Consulta<T> {
   // Para usar em `$effect`: devolve a função que para.
   iniciar() {
     const atualizarSeVisivel = () => {
-      if (!document.hidden) this.atualizar();
+      // O que não existe não passa a existir: não adianta insistir.
+      if (!document.hidden && this.falha?.status !== 404) this.atualizar();
     };
     this.#ativa = true;
     this.atualizar();

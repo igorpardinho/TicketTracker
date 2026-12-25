@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { contar, enderecoDaFila, filaVazia, filtrar, lerSituacao, type Chamado, type Situacao } from "../../web/src/lib/fila";
+import { contar, conversaPublica, enderecoDaFila, filaVazia, filtrar, lerSituacao, type Chamado, type Situacao } from "../../web/src/lib/fila";
 
 const chamado = (id: number, titulo: string, nome: string, status: Situacao): Chamado => ({
   id,
@@ -71,4 +71,16 @@ test("o endereço da fila guarda a situação e a busca, sem repetir o padrão",
   expect(enderecoDaFila({ situacao: "fechado", busca: "" })).toBe("/fila?situacao=fechado");
   expect(enderecoDaFila({ situacao: "aberto", busca: "a&b nº" })).toBe("/fila?busca=a%26b+n%C2%BA");
   expect(enderecoDaFila({ situacao: "fechado", busca: "x" })).toBe("/fila?situacao=fechado&busca=x");
+});
+
+test("a conversa pública deixa de fora o que é só da equipe, na mesma ordem", () => {
+  const comentario = (id: number, interno: boolean) => ({
+    id,
+    interno,
+    texto: "Texto",
+    dataCriacao: "2026-12-22T12:14:00.000Z",
+    autor: { id: 1, nome: "Caio" },
+  });
+  const conversa = [comentario(1, false), comentario(2, true), comentario(3, false)];
+  expect(conversaPublica(conversa).map((c) => c.id)).toEqual([1, 3]);
 });
