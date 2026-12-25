@@ -1,6 +1,6 @@
 # Front do TicketTracker: a ordem de serviço em vias
 
-Status: aguardando aprovação
+Status: aprovado em 2026-12-25
 
 Referência visual: [`2026-12-25-front-mockup.html`](2026-12-25-front-mockup.html), no nível "Bem vivas".
 É descartável: serve de referência para aparência e movimento, não de base para o código.
