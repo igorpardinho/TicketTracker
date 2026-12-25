@@ -1,12 +1,20 @@
 services:
   db:
-    image: mariadb:latest
-    container_name: ticket-tracker-db
-    restart: always
+    image: postgres:17
+    restart: unless-stopped
     environment:
-      MARIADB_ROOT_PASSWORD: root
-      MARIADB_DATABASE: TicketTrackerDB
+      POSTGRES_USER: ${POSTGRES_USER:?defina no .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env}
+      POSTGRES_DB: ${POSTGRES_DB:?defina no .env}
     ports:
-      - "3307:3306"
+      - "127.0.0.1:5432:5432"
     volumes:
-      - ./mysql_data:/var/lib/mysql
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  pgdata:

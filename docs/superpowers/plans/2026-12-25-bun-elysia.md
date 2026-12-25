@@ -24,23 +24,23 @@ valida o ambiente e inicia o servidor. O schema Drizzle gera as migrations.
 - Status fora da lista: rejeitado pelo banco (Task 3).
 
 ### Task 1: Remover o .NET
-- [ ] Remover `TicketTracker.API/` e `TicketTracker.slnx`; commit separado.
+- [x] Remover `TicketTracker.API/` e `TicketTracker.slnx`; commit separado.
 
 ### Task 2: Ambiente e aplicação
 **Files:** `package.json`, `tsconfig.json`, `.gitignore`, `.env.example`, `src/env.ts`, `src/app.ts`, `src/index.ts`, `tests/env.test.ts`, `tests/app.test.ts`
 
 **Produces:** `loadEnv(source: Record<string, string | undefined>): { databaseUrl: string; port: number }`, `createApp()`
 
-- [ ] Testes: `loadEnv` rejeita `DATABASE_URL` ausente/vazia e `PORT` inválida; porta padrão 3000; `GET /health` retorna 200 `{ status: "ok" }`; `GET /openapi/json` descreve `/health`.
-- [ ] Ver falhar, implementar, ver passar com `bun test`; `bun run typecheck` limpo.
+- [x] Testes: `loadEnv` rejeita `DATABASE_URL` ausente/vazia e `PORT` inválida; porta padrão 3000; `GET /health` retorna 200 `{ status: "ok" }`; `GET /openapi/json` descreve `/health`.
+- [x] Ver falhar, implementar, ver passar com `bun test`; `bun run typecheck` limpo.
 
 ### Task 3: Banco
 **Files:** `docker-compose.yml`, `drizzle.config.ts`, `src/db/schema.ts`, `src/db/index.ts`, `drizzle/`, `tests/db.test.ts`
 
 **Produces:** `createDb(url: string)` com `{ db, client }`; tabelas `usuarios` e `chamados`.
 
-- [ ] Testes contra um banco `_test` criado pelo próprio teste: padrão `aberto`, data como `Date`, os três casos do Review Focus e exclusão de usuário com chamados rejeitada.
-- [ ] Ver falhar, implementar, gerar a migration com `bun run db:generate`, ver passar.
+- [x] Testes contra um banco `_test` criado pelo próprio teste: padrão `aberto`, data como `Date`, os três casos do Review Focus e exclusão de usuário com chamados rejeitada.
+- [x] Ver falhar, implementar, gerar a migration com `bun run db:generate`, ver passar.
 
 ### Task 4: README e verificação final
-- [ ] Documentar os comandos; seguir o README do zero, subir a API e consultar `/health` e `/openapi`.
+- [x] Documentar os comandos; seguir o README do zero, subir a API e consultar `/health` e `/openapi`.
