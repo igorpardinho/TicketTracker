@@ -1,8 +1,14 @@
 import { createApp } from "../../src/app";
 import type { Db } from "../../src/db";
-import { criarUsuario, type NovoUsuario } from "../../src/modules/usuarios/service";
+import { usuarios } from "../../src/db/schema";
+import { COOKIE_SESSAO } from "../../src/modules/auth/plugin";
+import { iniciarSessao } from "../../src/modules/auth/service";
+import type { NovoUsuario } from "../../src/modules/usuarios/service";
 
 export const SENHA = "senha-de-teste-1";
+
+// Argon2 é lento de propósito; um hash por processo mantém os testes rápidos.
+const senhaHash = Bun.password.hash(SENHA);
 
 export function criarCliente(db: Db, cookieSeguro = true) {
   const app = createApp({ db, cookieSeguro });
@@ -18,12 +24,14 @@ export function criarCliente(db: Db, cookieSeguro = true) {
 
   return {
     pedir,
-    // Cria o usuário e devolve o cookie de uma sessão iniciada.
-    async entrarComo(perfil: NovoUsuario["perfil"]) {
-      const email = `${perfil}@empresa.com`;
-      await criarUsuario(db, { nome: perfil, email, perfil, senha: SENHA });
-      const res = await pedir("POST", "/auth/login", { email, senha: SENHA });
-      return res.headers.get("set-cookie")!.split(";")[0]!;
+    // Cria o usuário e devolve o cookie de uma sessão, sem passar pelo login (coberto em auth.test.ts).
+    async entrarComo(perfil: NovoUsuario["perfil"], nome: string = perfil) {
+      const email = `${nome}@empresa.com`;
+      const [usuario] = await db
+        .insert(usuarios)
+        .values({ nome, email, perfil, senhaHash: await senhaHash })
+        .returning({ id: usuarios.id });
+      return `${COOKIE_SESSAO}=${await iniciarSessao(db, usuario!.id)}`;
     },
   };
 }

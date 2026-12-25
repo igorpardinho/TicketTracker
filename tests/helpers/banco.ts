@@ -4,10 +4,10 @@ import { createDb } from "../../src/db";
 import { chamados, sessoes, usuarios } from "../../src/db/schema";
 import { loadEnv } from "../../src/env";
 
-// Banco próprio dos testes, recriado por arquivo; o de desenvolvimento não é tocado.
-const TEST_DB = "ticket_tracker_test";
-
-export async function abrirBancoDeTeste() {
+// Cada arquivo de teste informa um nome e recebe seu próprio banco, recriado a cada execução.
+// Assim os arquivos podem rodar em paralelo, e o banco de desenvolvimento não é tocado.
+export async function abrirBancoDeTeste(nome: string) {
+  const TEST_DB = `ticket_tracker_test_${nome}`;
   const adminUrl = loadEnv(process.env).databaseUrl;
   const testUrl = new URL(adminUrl);
   if (testUrl.pathname === `/${TEST_DB}`) {
