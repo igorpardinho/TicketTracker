@@ -1,10 +1,17 @@
 import { tick } from "svelte";
+import { trocarTela } from "./transicao";
 
 // O que cada entrada do histórico leva com ela.
 type Entrada = { chave: string; anterior: string | null };
 
 const lerEntrada = (): Entrada | null => history.state;
 const semParametros = (endereco: string) => endereco.split("?")[0];
+
+// O número do chamado, se a troca for entre a fila e a ficha dele, em qualquer sentido.
+function chamadoEntre(de: string, para: string) {
+  const ficha = de === "/fila" ? para : para === "/fila" ? de : "";
+  return Number(/^\/ficha\/(\d+)$/.exec(ficha)?.[1]) || null;
+}
 
 let entradas = 0;
 const novaEntrada = (anterior: string | null): Entrada => ({
@@ -22,9 +29,15 @@ class Navegacao {
   anterior = $state<string | null>(null);
   // Ao voltar, o link que tinha sido seguido naquela tela.
   linkSeguido: string | null = null;
+  // O chamado que está indo da fila para a ficha, ou voltando.
+  emTransicao = $state<number | null>(null);
+  // O endereço já mudou, mas a tela ainda não.
+  trocando = false;
 
   #entrada: Entrada;
   #voltando = false;
+  // Muda a cada troca de tela: uma transição que ainda não começou não desfaz a troca seguinte.
+  #troca = 0;
   // Onde cada entrada estava ao sair dela. Some ao recarregar a página.
   #marcas = new Map<string, { rolagem: number; link: string | null }>();
 
@@ -34,13 +47,14 @@ class Navegacao {
     this.#entrada = lerEntrada() ?? novaEntrada(null);
     this.anterior = this.#entrada.anterior;
     history.replaceState(this.#entrada, "");
-    addEventListener("popstate", () => {
+    addEventListener("popstate", (evento) => {
       this.#voltando = false;
       this.#marcar(null);
       this.#entrada = lerEntrada() ?? novaEntrada(null);
       const marca = this.#marcas.get(this.#entrada.chave);
-      this.#mostrar(location, marca?.link ?? null);
-      this.#rolar(marca?.rolagem ?? 0);
+      // No gesto de voltar de alguns celulares, o próprio navegador já animou.
+      const jaAnimou = "hasUAVisualTransition" in evento && evento.hasUAVisualTransition === true;
+      this.#trocar(new URL(location.href), marca?.link ?? null, marca?.rolagem ?? 0, !jaAnimou);
     });
   }
 
@@ -59,8 +73,7 @@ class Navegacao {
       this.#entrada = novaEntrada(this.endereco);
       history.pushState(this.#entrada, "", endereco);
     }
-    this.#mostrar(destino, null);
-    if (outraTela || !trocar) this.#rolar(0);
+    this.#trocar(destino, null, outraTela || !trocar ? 0 : null, true);
   }
 
   // Volta à tela `padrao` como a pessoa a deixou, se ela veio de lá; senão, abre a tela.
@@ -80,16 +93,24 @@ class Navegacao {
     this.#marcas.set(chave, { rolagem: scrollY, link: link ?? this.#marcas.get(chave)?.link ?? null });
   }
 
-  #mostrar({ pathname, search }: { pathname: string; search: string }, link: string | null) {
-    this.caminho = pathname;
-    this.#busca = search;
-    this.anterior = this.#entrada.anterior;
-    this.linkSeguido = link;
-  }
-
-  // Espera a tela nova ser desenhada, para ela ter altura.
-  #rolar(altura: number) {
-    tick().then(() => scrollTo(0, altura));
+  async #trocar({ pathname, search }: URL, link: string | null, rolagem: number | null, animar: boolean) {
+    const troca = ++this.#troca;
+    const { anterior } = this.#entrada;
+    const chamado = animar ? chamadoEntre(this.caminho, pathname) : null;
+    this.emTransicao = chamado;
+    this.trocando = true;
+    await trocarTela(async () => {
+      if (troca !== this.#troca) return;
+      this.trocando = false;
+      this.caminho = pathname;
+      this.#busca = search;
+      this.anterior = anterior;
+      this.linkSeguido = link;
+      // Espera a tela nova ser desenhada, para ela ter altura.
+      await tick();
+      if (rolagem !== null) scrollTo(0, rolagem);
+    }, chamado !== null);
+    if (troca === this.#troca) this.emTransicao = null;
   }
 }
 
@@ -109,7 +130,7 @@ function assumir(evento: CliqueEmLink) {
 export function seguirLink(evento: CliqueEmLink) {
   if (!assumir(evento)) return;
   const link = evento.currentTarget.pathname + evento.currentTarget.search;
-  if (link !== navegacao.endereco) navegacao.ir(link, { link });
+  if (link !== navegacao.endereco && !navegacao.trocando) navegacao.ir(link, { link });
 }
 
 // Como `seguirLink`, mas retoma a tela como a pessoa a deixou.

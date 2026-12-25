@@ -7,7 +7,7 @@
   import Situacao from "../componentes/Situacao.svelte";
   import Vias from "../componentes/Vias.svelte";
   import { api, pedir } from "../lib/api";
-  import { Consulta, mudarGuardado } from "../lib/consulta.svelte";
+  import { Consulta, lerGuardado, mudarGuardado } from "../lib/consulta.svelte";
   import { conversaPublica, type Chamado } from "../lib/fila";
   import { dataHora, numero } from "../lib/formato";
   import { seguirVolta } from "../lib/navegacao.svelte";
@@ -80,6 +80,10 @@
   const daEquipe = $derived(usuario.perfil !== "solicitante");
   const inexistente = $derived(consulta.falha?.status === 404);
   const dados = $derived(inexistente ? undefined : consulta.dados);
+  // Vindo da fila, o chamado já é conhecido: a folha abre preenchida, e só a conversa falta.
+  // svelte-ignore state_referenced_locally
+  const daFila = lerGuardado<Chamado[]>("chamados")?.find((c) => c.id === id);
+  const chamado = $derived(inexistente ? undefined : (dados?.chamado ?? daFila));
   const fechado = $derived(dados?.chamado.status === "fechado");
 </script>
 
@@ -101,11 +105,16 @@
     <h1 tabindex="-1">Ordem de serviço <span class="numero">nº {numero(id)}</span></h1>
     {#if inexistente}
       <p>Este chamado não existe ou não é seu</p>
-    {:else}
+    {:else if dados || consulta.falha || !chamado}
       <Aviso {consulta} />
     {/if}
+    {#if chamado}
+      {@render campos(chamado)}
+    {/if}
+    {#if chamado && !dados && !consulta.falha}
+      <p class="buscando">Buscando a conversa</p>
+    {/if}
     {#if dados}
-      {@render campos(dados.chamado)}
       <Conversa comentarios={conversaPublica(dados.comentarios)} vazia="Nenhuma resposta ainda." {novo} />
       {#if fechado}<p class="aviso" tabindex="-1" bind:this={fraseDeFechado}>Este chamado foi fechado e não recebe comentários.</p>{/if}
       <Resposta
@@ -146,7 +155,7 @@
   {/if}
 {/snippet}
 
-{#snippet campos(chamado: NonNullable<typeof dados>["chamado"])}
+{#snippet campos(chamado: Chamado)}
   <dl>
     <div><dt>Solicitante</dt><dd>{chamado.usuario.nome}</dd></div>
     <div><dt>Aberto em</dt><dd><time datetime={chamado.dataCriacao}>{dataHora(chamado.dataCriacao)}</time></dd></div>
@@ -203,6 +212,18 @@
   .aviso {
     margin: 18px 0 0;
     font-weight: 600;
+  }
+
+  /* Só aparece se a resposta demorar. */
+  .buscando {
+    margin: 18px 0 0;
+    animation: aparecer 0.2s 0.5s both;
+  }
+
+  @keyframes aparecer {
+    from {
+      opacity: 0;
+    }
   }
 
   h2 + p {

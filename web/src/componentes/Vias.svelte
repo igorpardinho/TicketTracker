@@ -3,6 +3,7 @@
   import { memoria } from "../lib/memoria";
   import { Mola, terminoDoArraste } from "../lib/mola";
   import { comMovimento } from "../lib/movimento";
+  import { navegacao } from "../lib/navegacao.svelte";
   import Folha from "./Folha.svelte";
 
   let { semente, nomeDaBranca, anotacoes, branca, amarela }: {
@@ -185,7 +186,12 @@
     style:width={amarela ? `${largo ? folha : folha + BORDA}px` : undefined}
     style:transform={amarela && lugar.bloco}
   >
-    <section class="branca" aria-label={nomeDaBranca} style:transform={amarela && lugar.branca}>
+    <section
+      class="branca"
+      aria-label={nomeDaBranca}
+      style:transform={amarela && lugar.branca}
+      style:view-transition-name={navegacao.emTransicao === null ? undefined : "ficha"}
+    >
       <Folha {semente} {canto} {onda} curva={curva * -0.45}>
         <div inert={brancaCoberta}>{@render branca()}</div>
       </Folha>
@@ -195,7 +201,12 @@
       {/if}
     </section>
     {#if amarela}
-      <section class="amarela" aria-label="Via interna" style:transform={lugar.amarela} bind:offsetHeight={altura}>
+      <section
+        class={["amarela", { chegando: navegacao.emTransicao !== null }]}
+        aria-label="Via interna"
+        style:transform={lugar.amarela}
+        bind:offsetHeight={altura}
+      >
         <Folha cor="amarela" semente={semente + 1} {curva} onda={onda * 0.5} recorte={300}>
           <div class="miolo" inert={!puxada}>{@render amarela()}</div>
         </Folha>
@@ -250,6 +261,12 @@
   .amarela {
     z-index: 1;
     transform-origin: 100% 0;
+    transition: opacity 0.15s;
+  }
+
+  /* Enquanto a branca cresce a partir da fila, a amarela não aparece por baixo. */
+  .chegando {
+    opacity: 0;
   }
 
   .movendo,

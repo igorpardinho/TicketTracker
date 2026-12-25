@@ -17,7 +17,7 @@ bun run dev
 
 O front abre em http://localhost:5173. A API sobe em http://localhost:3000, com a documentação em `/openapi`.
 
-A equipe busca e lê os chamados na fila, que se atualiza sozinha. As outras telas chegam nas próximas entregas.
+A equipe busca os chamados na fila, responde, anota na via interna e muda a situação pelo carimbo. O solicitante lê e responde os próprios. As outras telas chegam nas próximas entregas.
 
 Em produção, a própria API serve o front, em um endereço só: rode `bun run build` e depois `bun run start`.
 

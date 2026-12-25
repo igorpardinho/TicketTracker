@@ -6,6 +6,9 @@ const INTERVALO_MS = 15_000;
 
 type Guardado<T> = { dados: T; em: Date };
 
+// O que uma consulta com esta chave trouxe por último.
+export const lerGuardado = <T>(chave: string) => memoria.ler<Guardado<T>>(chave)?.dados;
+
 // Aplica uma mudança ao que uma tela fechada guardou, para ela reabrir já em dia.
 export function mudarGuardado<T>(chave: string, aplicar: (dados: T) => T) {
   const guardado = memoria.ler<Guardado<T>>(chave);

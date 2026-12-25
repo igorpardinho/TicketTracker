@@ -57,6 +57,34 @@ h1:focus {
   outline: none;
 }
 
+/* Da fila para a ficha: a ficha clicada cresce até virar a folha. Só ela vira imagem, e o resto aceita cliques. */
+:root {
+  view-transition-name: none;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(ficha) {
+  overflow: clip;
+  overflow-clip-margin: 6px;
+  animation-duration: 0.26s;
+  animation-timing-function: cubic-bezier(0.3, 0.1, 0.2, 1);
+}
+
+/* O papel já é o da tela nova; o que estava escrito na antiga some logo no começo. */
+::view-transition-new(ficha) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(ficha) {
+  z-index: 1;
+  animation-duration: 0.12s;
+  mix-blend-mode: normal;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
