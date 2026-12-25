@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApp } from "../src/app";
 import { createDb } from "../src/db";
+import { CAMINHOS } from "../web/src/lib/rotas";
 
 // Estas rotas não consultam o banco, então a conexão nunca é aberta.
 const { db } = createDb("postgres://ninguem@127.0.0.1:1/nada");
@@ -23,7 +24,7 @@ afterAll(() => rm(raiz, { recursive: true }));
 const get = (caminho: string, pasta: string | undefined = web) =>
   createApp({ db, cookieSeguro: true, web: pasta }).handle(new Request(`http://localhost${caminho}`));
 
-test.each(["/", "/entrar", "/fila", "/canhotos", "/abrir", "/ficha/48", "/contas", "/senha"])(
+test.each(CAMINHOS)(
   "%s devolve a página do front, sem cache",
   async (caminho) => {
     const res = await get(caminho);
