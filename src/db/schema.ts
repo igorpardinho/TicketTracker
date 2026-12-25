@@ -51,3 +51,21 @@ export const tentativasLogin = pgTable("tentativas_login", {
   tentativas: integer().notNull(),
   expiraEm: timestamp("expira_em", { withTimezone: true }).notNull(),
 });
+
+export const comentarios = pgTable(
+  "comentarios",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    chamadoId: integer("chamado_id")
+      .notNull()
+      .references(() => chamados.id, { onDelete: "restrict" }),
+    autorId: integer("autor_id")
+      .notNull()
+      .references(() => usuarios.id, { onDelete: "restrict" }),
+    texto: text().notNull(),
+    // Interno: visível só para atendente e admin.
+    interno: boolean().notNull().default(false),
+    dataCriacao: timestamp("data_criacao", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("comentarios_chamado_id_idx").on(t.chamadoId)],
+);

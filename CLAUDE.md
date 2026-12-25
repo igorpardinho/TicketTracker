@@ -39,6 +39,7 @@ Estrutura atual:
 - `src/modules/usuarios/`: cadastro, listagem e rotas de administração de contas
 - `src/modules/model.ts`: schemas comuns aos módulos
 - `src/modules/chamados/`: abertura, consulta e mudança de status; as transições ficam em `ORIGENS`, no `service.ts`
+- `src/modules/comentarios/`: conversa do chamado
 - `scripts/`: tarefas de terminal, como criar o primeiro admin
 - `src/db/schema.ts`: tabelas e enums; `src/db/index.ts`: `createDb(url)`
 - `drizzle/`: migrations geradas
@@ -71,6 +72,7 @@ Regras:
 - Toda conferência de senha passa por `conferirSenha` (`auth/service.ts`), que aplica o limite de tentativas por conta.
 - Usuários são desativados (`ativo`), não excluídos. Desativar ou redefinir a senha encerra as sessões da pessoa.
 - Admin não altera a própria conta por essas rotas, e o sistema nunca pode ficar sem um admin ativo.
+- Comentários internos nunca chegam ao solicitante. Comentários não são editados nem apagados, e chamado fechado não recebe novos.
 - Toda rota nova declara `perfis: [...]` (de `auth/plugin.ts`) e tem testes para 401 e 403. Rota pública é exceção e precisa ser combinada.
 - Nunca devolva nem registre em log senha, hash ou token.
 - Solicitante abre chamados e só alcança os próprios (os demais respondem 404). Atendente e admin veem todos e mudam o status. O filtro fica no service (`visiveisPara`); use-o em toda consulta nova de chamados.

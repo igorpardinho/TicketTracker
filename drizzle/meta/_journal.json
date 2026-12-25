@@ -29,6 +29,13 @@
       "when": 1798159075045,
       "tag": "0003_usuario_ativo",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798160358026,
+      "tag": "0004_comentarios",
+      "breakpoints": true
     }
   ]
 }
