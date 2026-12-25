@@ -37,6 +37,7 @@
 | `src/db/migrar.ts` | `migrar(url)`: aplica o que falta, sob trava |
 | `scripts/migrar.ts` | Lê o ambiente, chama `migrar` e define o código de saída |
 | `src/saude.ts` | Rota `/health` |
+| `src/prazo.ts` | `comPrazo`: deixa de esperar uma operação depois do prazo |
 | `src/app.ts` | Usa `saude(db)` no lugar da rota atual |
 | `package.json` | `db:migrate` chama o script |
 | `tests/helpers/banco.ts` | Prepara os bancos de teste com `migrar`, o mesmo caminho da produção |

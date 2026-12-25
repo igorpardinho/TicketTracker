@@ -1,8 +1,10 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
 import { readdir } from "node:fs/promises";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import postgres from "postgres";
+import { migrar, TRAVA } from "../../src/db/migrar";
 import { loadEnv } from "../../src/env";
 
 const RAIZ = join(import.meta.dir, "../..");
@@ -82,4 +84,27 @@ test("sem banco, termina com erro e não mostra a senha", async () => {
   expect(codigo).toBe(1);
   expect(texto).toContain("ECONNREFUSED");
   expect(texto).not.toContain("senha-do-banco");
+});
+
+test("com a trava presa, desiste em vez de esperar para sempre", async () => {
+  await criarVazio();
+  const outra = postgres(url, { max: 1 });
+  try {
+    await outra`select pg_advisory_lock(${TRAVA})`;
+    await expect(migrar(url, 300)).rejects.toThrow("outra migração");
+  } finally {
+    await outra.end();
+  }
+});
+
+test("com um servidor que só fecha as conexões, desiste em vez de insistir para sempre", async () => {
+  const servidor = createServer((conexao) => conexao.destroy());
+  await new Promise<void>((pronto) => servidor.listen(0, "127.0.0.1", pronto));
+  const endereco = servidor.address();
+  if (!endereco || typeof endereco === "string") throw new Error("sem porta");
+  try {
+    await expect(migrar(`postgres://ninguem@127.0.0.1:${endereco.port}/nada`, 300)).rejects.toThrow("não respondeu");
+  } finally {
+    servidor.close();
+  }
 });

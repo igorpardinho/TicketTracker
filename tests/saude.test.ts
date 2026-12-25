@@ -18,7 +18,9 @@ async function abrirIntermediario() {
   const destino = new URL(banco.url);
   const abertos = new Set<Socket>();
   let mudo = true;
+  let conexoes = 0;
   const servidor = createServer((cliente) => {
+    conexoes++;
     abertos.add(cliente);
     cliente.on("error", () => {});
     if (mudo) return;
@@ -39,6 +41,7 @@ async function abrirIntermediario() {
   };
   return {
     url: url.href,
+    conexoes: () => conexoes,
     voltar() {
       mudo = false;
       derrubar();
@@ -86,7 +89,24 @@ test("com o banco mudo, desiste em cerca de 2 segundos e se recupera quando ele 
     }
     expect(status).toBe(200);
   } finally {
-    await client.end({ timeout: 0 });
+    await client.end({ timeout: 5 });
+    intermediario.fechar();
+    log.mockRestore();
+  }
+}, 10_000);
+
+test("com o banco mudo, muitas consultas juntas ocupam uma conexão só", async () => {
+  const log = spyOn(console, "error").mockImplementation(() => {});
+  const intermediario = await abrirIntermediario();
+  const { db, client } = createDb(intermediario.url);
+  const app = createApp({ db, cookieSeguro: true });
+  try {
+    const respostas = await Promise.all(Array.from({ length: 20 }, () => consultar(app)));
+    expect(respostas.every(({ status }) => status === 503)).toBe(true);
+    expect(intermediario.conexoes()).toBe(1);
+  } finally {
+    intermediario.voltar();
+    await client.end({ timeout: 5 });
     intermediario.fechar();
     log.mockRestore();
   }

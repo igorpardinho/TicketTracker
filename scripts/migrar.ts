@@ -8,5 +8,6 @@ try {
   console.log("Migrations aplicadas.");
 } catch (error) {
   console.error(resumirErro(error));
-  process.exitCode = 1;
+  // Encerra já: uma conexão que não responde manteria o processo vivo.
+  process.exit(1);
 }

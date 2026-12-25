@@ -25,8 +25,11 @@ Em produção, a própria API serve o front, em um endereço só:
 bun install && bun run build                          # compila o front
 rm -rf node_modules && bun install --production       # opcional: deixa só o que a API usa
 bun run db:migrate                                    # a cada versão nova, antes de subir
+bun run admin:criar                                   # só na primeira vez
 bun run start
 ```
+
+O `.env.example` traz valores de desenvolvimento: em produção, use `COOKIE_SECURE=true` e `DOCUMENTACAO=false`.
 
 A API não aplica migrations ao subir. Em `db:migrate`, use a conexão direta do banco, não a de um pooler: uma trava impede que duas publicações migrem ao mesmo tempo, e ela não funciona pelo pooler.
 
