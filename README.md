@@ -15,7 +15,7 @@ bun run admin:criar        # cria o primeiro admin
 bun run dev
 ```
 
-O front abre em http://localhost:5173. A API sobe em http://localhost:3000, com a documentação em `/openapi`.
+O front abre em http://localhost:5173. A API sobe em http://localhost:3000, com a documentação em `/openapi` (ligada por `DOCUMENTACAO=true` no `.env`).
 
 A equipe busca os chamados na fila, responde, anota na via interna e muda a situação pelo carimbo. O solicitante abre chamados, acompanha os próprios nos canhotos e responde neles. O admin cadastra, desativa e reativa contas e redefine senhas, e cada pessoa troca a própria.
 
@@ -58,4 +58,6 @@ Na primeira vez, instale o navegador dos testes de tela: `bunx --bun playwright 
 
 O status segue `aberto` → `em_andamento` → `resolvido` → `fechado`. Um chamado `resolvido` pode voltar para `aberto`; `fechado` é definitivo.
 
-A sessão fica em um cookie `HttpOnly` e dura 7 dias. Trocar a senha encerra as outras sessões. Depois de 5 senhas erradas, a conta fica bloqueada por até 15 minutos. Em produção, use HTTPS e `COOKIE_SECURE=true`.
+A sessão fica em um cookie `HttpOnly` e dura 7 dias. Trocar a senha encerra as outras sessões. Depois de 5 senhas erradas, a conta fica bloqueada por até 15 minutos para aquele endereço de rede, sem impedir a pessoa de entrar de outro. Há também um limite por endereço e um geral por conta.
+
+Em produção, use HTTPS e `COOKIE_SECURE=true`, e deixe `DOCUMENTACAO=false`. Se houver um proxy na frente, use `PROXY_CONFIAVEL=true`: sem isso, todas as pessoas parecem vir do mesmo endereço. Só ligue se o proxy informar o endereço real em `X-Forwarded-For`, pois sem ele qualquer um pode forjar esse valor.

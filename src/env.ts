@@ -9,10 +9,17 @@ export function loadEnv(source: Record<string, string | undefined>) {
     throw new Error(`PORT inválida: "${source.PORT}". Use um número de 1 a 65535.`);
   }
 
-  const cookieSecure = source.COOKIE_SECURE?.trim() || "true";
-  if (cookieSecure !== "true" && cookieSecure !== "false") {
-    throw new Error(`COOKIE_SECURE inválida: "${cookieSecure}". Use true ou false.`);
-  }
+  const ligada = (nome: string, padrao: "true" | "false") => {
+    const valor = source[nome]?.trim() || padrao;
+    if (valor !== "true" && valor !== "false") throw new Error(`${nome} inválida: "${valor}". Use true ou false.`);
+    return valor === "true";
+  };
 
-  return { databaseUrl, port, cookieSeguro: cookieSecure === "true" };
+  return {
+    databaseUrl,
+    port,
+    cookieSeguro: ligada("COOKIE_SECURE", "true"),
+    documentacao: ligada("DOCUMENTACAO", "false"),
+    proxyConfiavel: ligada("PROXY_CONFIAVEL", "false"),
+  };
 }

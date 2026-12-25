@@ -1,10 +1,15 @@
-import { and, eq, gt, inArray, lte, ne, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, lte, ne, or, sql } from "drizzle-orm";
 import type { Db } from "../../db";
 import { sessoes, tentativasLogin, usuarios } from "../../db/schema";
 import { camposPublicos, UsuarioNaoEncontradoError } from "../usuarios/service";
 
 export const DURACAO_SESSAO_SEGUNDOS = 7 * 24 * 60 * 60;
-const MAXIMO_DE_TENTATIVAS = 5;
+// Erros aceitos por prazo. O principal é por conta e endereço: errar a senha de alguém não o impede de entrar de outro lugar.
+const MAXIMO_POR_CONTA_E_ORIGEM = 5;
+// Quem testa muitas contas de um endereço só. Tem folga para uma empresa inteira atrás do mesmo endereço.
+const MAXIMO_POR_ORIGEM = 30;
+// Quem testa uma conta a partir de muitos endereços.
+const MAXIMO_POR_CONTA = 100;
 const BLOQUEIO_SEGUNDOS = 15 * 60;
 
 export class CredenciaisInvalidasError extends Error {
@@ -50,9 +55,11 @@ const hashFicticio = Bun.password.hash(crypto.randomUUID());
 
 const hashDoToken = (token: string) => new Bun.CryptoHasher("sha256").update(token).digest("hex");
 
+type Credenciais = { email: string; senha: string; origem: string };
+
 // Confere a senha e devolve o usuário, ou undefined se o e-mail ou a senha estiverem errados.
-async function conferirSenha(db: Db, email: string, senha: string) {
-  await registrarTentativa(db, email);
+async function conferirSenha(db: Db, { email, senha, origem }: Credenciais) {
+  await registrarTentativa(db, email, origem);
 
   const [encontrado] = await db
     .select({ usuario: camposPublicos, senhaHash: usuarios.senhaHash })
@@ -61,29 +68,54 @@ async function conferirSenha(db: Db, email: string, senha: string) {
   const senhaCorreta = await Bun.password.verify(senha, encontrado?.senhaHash ?? (await hashFicticio));
   if (!encontrado || !senhaCorreta) return undefined;
 
-  await db.delete(tentativasLogin).where(eq(tentativasLogin.email, sql`lower(${email})`));
+  await esquecerTentativa(db, email, origem);
   return encontrado.usuario;
 }
 
 // Conta a tentativa antes de conferir a senha, para requisições simultâneas não passarem do limite.
-async function registrarTentativa(db: Db, email: string) {
+async function registrarTentativa(db: Db, email: string, origem: string) {
   const agora = Date.now();
   await db.delete(tentativasLogin).where(lte(tentativasLogin.expiraEm, new Date(agora)));
-  const [registro] = await db
-    .insert(tentativasLogin)
-    .values({ email: sql`lower(${email})`, tentativas: 1, expiraEm: new Date(agora + BLOQUEIO_SEGUNDOS * 1000) })
-    .onConflictDoUpdate({
-      target: tentativasLogin.email,
-      set: { tentativas: sql`${tentativasLogin.tentativas} + 1` },
-    })
-    .returning();
-  if (registro!.tentativas > MAXIMO_DE_TENTATIVAS) {
-    throw new TentativasExcedidasError(Math.max(1, Math.ceil((registro!.expiraEm.getTime() - agora) / 1000)));
-  }
+
+  const contar = async (chave: { email: string; origem: string }, maximo: number) => {
+    const [registro] = await db
+      .insert(tentativasLogin)
+      .values({
+        email: sql`lower(${chave.email})`,
+        origem: chave.origem,
+        tentativas: 1,
+        expiraEm: new Date(agora + BLOQUEIO_SEGUNDOS * 1000),
+      })
+      .onConflictDoUpdate({
+        target: [tentativasLogin.email, tentativasLogin.origem],
+        set: { tentativas: sql`${tentativasLogin.tentativas} + 1` },
+      })
+      .returning();
+    if (registro!.tentativas > maximo) {
+      throw new TentativasExcedidasError(Math.max(1, Math.ceil((registro!.expiraEm.getTime() - agora) / 1000)));
+    }
+  };
+  // A soma da conta vem por último: quem já foi barrado antes não pode aumentá-la e trancar a pessoa para todos.
+  await contar({ email: "", origem }, MAXIMO_POR_ORIGEM);
+  await contar({ email, origem }, MAXIMO_POR_CONTA_E_ORIGEM);
+  await contar({ email, origem: "" }, MAXIMO_POR_CONTA);
 }
 
-export async function entrar(db: Db, email: string, senha: string) {
-  const usuario = await conferirSenha(db, email, senha);
+// Senha certa: zera os erros da pessoa neste endereço e devolve só esta tentativa às somas.
+async function esquecerTentativa(db: Db, email: string, origem: string) {
+  const daConta = eq(tentativasLogin.email, sql`lower(${email})`);
+  await db.delete(tentativasLogin).where(and(daConta, eq(tentativasLogin.origem, origem)));
+  await db
+    .update(tentativasLogin)
+    .set({ tentativas: sql`greatest(${tentativasLogin.tentativas} - 1, 0)` })
+    .where(or(
+      and(eq(tentativasLogin.email, ""), eq(tentativasLogin.origem, origem)),
+      and(daConta, eq(tentativasLogin.origem, "")),
+    ));
+}
+
+export async function entrar(db: Db, credenciais: Credenciais) {
+  const usuario = await conferirSenha(db, credenciais);
   if (!usuario) throw new CredenciaisInvalidasError();
   if (!usuario.ativo) throw new ContaDesativadaError();
   return { token: await iniciarSessao(db, usuario.id), usuario };
@@ -92,9 +124,13 @@ export async function entrar(db: Db, email: string, senha: string) {
 // Mantém a sessão do token informado e encerra as demais.
 export async function trocarSenha(
   db: Db,
-  { email, token, senhaAtual, novaSenha }: { email: string; token: string; senhaAtual: string; novaSenha: string },
+  { email, origem, token, senhaAtual, novaSenha }: Omit<Credenciais, "senha"> & {
+    token: string;
+    senhaAtual: string;
+    novaSenha: string;
+  },
 ) {
-  const usuario = await conferirSenha(db, email, senhaAtual);
+  const usuario = await conferirSenha(db, { email, origem, senha: senhaAtual });
   if (!usuario) throw new SenhaAtualIncorretaError();
 
   const senhaHash = await Bun.password.hash(novaSenha);

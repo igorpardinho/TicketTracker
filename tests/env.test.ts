@@ -7,8 +7,14 @@ test.each([undefined, "", "   "])("rejeita DATABASE_URL %p", (value) => {
   expect(() => loadEnv({ DATABASE_URL: value })).toThrow("DATABASE_URL");
 });
 
-test("usa a porta 3000 e cookie seguro por padrão", () => {
-  expect(loadEnv({ DATABASE_URL: databaseUrl })).toEqual({ databaseUrl, port: 3000, cookieSeguro: true });
+test("usa por padrão a porta 3000 e as opções seguras", () => {
+  expect(loadEnv({ DATABASE_URL: databaseUrl })).toEqual({
+    databaseUrl,
+    port: 3000,
+    cookieSeguro: true,
+    documentacao: false,
+    proxyConfiavel: false,
+  });
 });
 
 test("lê PORT", () => {
@@ -25,4 +31,13 @@ test("permite desligar o cookie seguro para HTTP local", () => {
 
 test("rejeita COOKIE_SECURE inválida", () => {
   expect(() => loadEnv({ DATABASE_URL: databaseUrl, COOKIE_SECURE: "nao" })).toThrow("COOKIE_SECURE");
+});
+
+test.each([
+  ["DOCUMENTACAO", "documentacao"],
+  ["PROXY_CONFIAVEL", "proxyConfiavel"],
+] as const)("%s liga só com true, e rejeita outros valores", (variavel, campo) => {
+  expect(loadEnv({ DATABASE_URL: databaseUrl, [variavel]: "true" })[campo]).toBe(true);
+  expect(loadEnv({ DATABASE_URL: databaseUrl, [variavel]: "false" })[campo]).toBe(false);
+  expect(() => loadEnv({ DATABASE_URL: databaseUrl, [variavel]: "sim" })).toThrow(variavel);
 });

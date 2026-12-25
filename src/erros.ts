@@ -1,4 +1,5 @@
 import { Elysia } from "elysia";
+import { resumirErro } from "./log";
 import {
   ContaDesativadaError,
   ContaPropriaError,
@@ -13,7 +14,7 @@ import { ChamadoFechadoError } from "./modules/comentarios/service";
 import { EmailEmUsoError, UsuarioNaoEncontradoError } from "./modules/usuarios/service";
 
 // Converte erros em respostas HTTP sem expor detalhes internos nem valores enviados.
-export const tratamentoDeErros = new Elysia({ name: "erros" }).onError({ as: "global" }, ({ code, error, set, status }) => {
+export const tratamentoDeErros = new Elysia({ name: "erros" }).onError({ as: "global" }, ({ code, error, request, set, status }) => {
   if (error instanceof CredenciaisInvalidasError || error instanceof NaoAutenticadoError) {
     return status(401, { erro: error.message });
   }
@@ -47,6 +48,6 @@ export const tratamentoDeErros = new Elysia({ name: "erros" }).onError({ as: "gl
   if (code === "PARSE") return status(400, { erro: "Corpo da requisição inválido" });
   if (code === "NOT_FOUND") return status(404, { erro: "Rota não encontrada" });
 
-  console.error(error);
+  console.error(`${request.method} ${new URL(request.url).pathname} ${resumirErro(error)}`);
   return status(500, { erro: "Erro interno" });
 });
