@@ -1,10 +1,9 @@
 import { Elysia, t } from "elysia";
 import type { Db } from "../../db";
 import { autenticacao } from "../auth/plugin";
-import { cadastrarUsuario, definirAtivo, redefinirSenha } from "../auth/service";
-import { idModel } from "../model";
-import { mudancaDeAtivoModel, novoUsuarioModel, redefinicaoDeSenhaModel, usuarioModel } from "./model";
-import { listarUsuarios } from "./service";
+import { idModel, usuarioModel } from "../model";
+import { mudancaDeAtivoModel, novoUsuarioModel, redefinicaoDeSenhaModel } from "./model";
+import { cadastrarUsuario, definirAtivo, listarUsuarios, redefinirSenha } from "./service";
 
 export const usuariosRoutes = (db: Db) =>
   new Elysia({ prefix: "/usuarios" })

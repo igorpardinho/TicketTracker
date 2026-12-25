@@ -1,5 +1,5 @@
 import type { Static } from "elysia";
-import type { usuarioModel } from "../../../src/modules/usuarios/model";
+import type { usuarioModel } from "../../../src/modules/model";
 import { numero } from "./formato";
 
 export type Usuario = Static<typeof usuarioModel>;

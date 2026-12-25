@@ -43,12 +43,13 @@ Estrutura atual:
 - `src/prazo.ts`: `comPrazo`, para não esperar sem limite por um banco que não responde
 - `src/saude.ts`: `/health`, que consulta o banco
 - `src/seguranca.ts`: cabeçalhos de segurança e tamanho máximo das requisições
-- `src/erros.ts`: converte erros de domínio em status HTTP; registre aqui cada erro novo
-- `src/modules/auth/`: login, sessões e `plugin.ts`, que protege as rotas
-- `src/modules/usuarios/`: cadastro, listagem e rotas de administração de contas
+- `src/erros.ts`: traduz o tipo de cada erro de domínio em status HTTP; erro novo não mexe nele
+- `src/modules/auth/`: `senhas.ts` (entrar e trocar a senha), `sessoes.ts`, `tentativas.ts` (limite de erros de senha) e `plugin.ts`, que protege as rotas
+- `src/modules/usuarios/`: cadastro, listagem e o que o admin faz com outras contas
 - `src/modules/model.ts`: schemas comuns aos módulos
-- `src/modules/idempotencia.ts`: o erro de chave de envio reutilizada
-- `src/modules/chamados/`: abertura, consulta e mudança de status; as transições ficam em `ORIGENS`, no `service.ts`
+- `src/modules/erros.ts`: `ErroDeDominio`, a base dos erros de cada módulo, que ficam no `erros.ts` dele
+- `src/db/erros.ts`: o que se pode saber de uma consulta que falhou, como o e-mail duplicado; `src/db/campos.ts`: o que pode sair do banco sobre uma pessoa
+- `src/modules/chamados/`: abertura, consulta e mudança de status; as transições ficam em `ORIGENS`, no `regras.ts`
 - `src/modules/comentarios/`: conversa do chamado
 - `src/demonstracao/`: demonstração pública, por fora do sistema: `app.ts` acha a visita pelo cookie e entrega o pedido ao `createApp` ligado ao banco dela; `visitas.ts` tem as regras e os limites. Nada fora desta pasta a importa. Prefixo de rota novo no sistema entra em `CAMINHOS_DO_SISTEMA`
 - `scripts/`: tarefas de terminal, como criar o primeiro admin e subir o ambiente de desenvolvimento
@@ -58,23 +59,31 @@ Estrutura atual:
 
 Cada funcionalidade nova vira um módulo em `src/modules/<nome>/`:
 - `routes.ts`: plugin Elysia; só HTTP (validação, status, documentação)
-- `service.ts`: regras de negócio e consultas Drizzle; não importa Elysia
+- `service.ts`: casos de uso: a ordem dos passos, as transações e os erros; não importa Elysia nem Drizzle
+- `regras.ts`: decisões puras, sem banco nem HTTP, como as transições de status
+- `repositorio.ts`: todas as consultas e travas, em funções simples; de regra, só o filtro de quem alcança o quê, como `visiveisPara`
+- `erros.ts`: os erros do módulo, que estendem `ErroDeDominio`
 - `model.ts`: schemas `t.Object` de entrada e saída
 
+Crie só os arquivos de que o módulo precisa. `tests/arquitetura.test.ts` confere as dependências; módulo novo entra em `PODE_USAR`.
+
 Regras:
-- Dependências seguem `routes → service → db`, nunca o inverso.
+- Dependências seguem `routes → service → repositorio → db`, nunca o inverso.
+- Entre módulos, `comentarios → chamados → auth` e `usuarios → auth`. `auth` não conhece nenhum outro.
+- Drizzle só em `src/db/`, nos `repositorio.ts` e em `src/demonstracao/`. A transação é aberta no service e passada ao repositório, que recebe `Conexao`: o banco ou uma transação.
 - Passe dependências por parâmetro, como em `createApp({ db })` e `chamadosRoutes(db)`. Não crie conexões globais nem ao importar um módulo.
-- Um módulo usa outro por `service.ts`, `model.ts` ou `auth/plugin.ts`, nunca por `routes.ts`.
+- Um módulo nunca usa `routes.ts` nem `repositorio.ts` de outro.
 - O front importa de `src/` só tipos (`import type`) e chama a API por `pedir(api...)`, em `web/src/lib/api.ts`.
 - Tela que mostra dados da API usa `Consulta` (`web/src/lib/consulta.svelte.ts`), que os mantém em dia. O que muda a visão, como filtro e busca, fica na URL. O que fica em `memoria` some quando a pessoa muda. O que a API confirmou entra na tela por `consulta.mudar`, que descarta consultas mais antigas. Texto ainda não enviado fica em `Rascunhos` (`web/src/lib/rascunhos.ts`), com o dono na chave, junto da chave de idempotência do envio (`envio.ts`). Senha digitada fica só no estado do componente.
 - Movimento feito em código pergunta antes a `comMovimento()` (`web/src/lib/movimento.ts`).
 - Endereço novo no front entra em `web/src/lib/rotas.ts` e em `src/web.ts`, e não pode repetir um da API.
-- Não crie camada de repository, interfaces com uma só implementação nem abstrações para uso futuro.
+- Não crie interfaces com uma só implementação nem abstrações para uso futuro.
 
 ## Patterns
 - **Rotas:** declare `body`, `params`, `query` e `response` com `t`. A resposta expõe só os campos do `model.ts`, nunca a linha do banco inteira por padrão.
-- **Erros:** o service lança erros de domínio, como `UsuarioComChamadosError`; a camada HTTP os converte em status. Não exponha mensagens do Postgres ao cliente.
-- **Integridade:** garanta unicidade, chaves estrangeiras e enums no banco, não só no código. O código do erro do Postgres fica em `error.cause.code` (`23505` = duplicado).
+- **Erros:** o service lança erros de domínio, como `ChamadoFechadoError`, que declaram o seu tipo (`conflito`); a camada HTTP converte o tipo em status. Não exponha mensagens do Postgres ao cliente.
+- **Concorrência:** quem grava com base em algo lido antes confere de novo na gravação, no próprio `UPDATE` ou com a linha travada na mesma transação.
+- **Integridade:** garanta unicidade, chaves estrangeiras e enums no banco, não só no código. Para saber se o valor já existe, use `duplicado` (`src/db/erros.ts`).
 - **Reenvio:** criação que a pessoa pode repetir sem saber se a primeira chegou aceita `Idempotency-Key` (`cabecalhoDeEnvio`), guardada no registro com índice único por pessoa. Mesma chave e mesmo conteúdo devolvem o original; conteúdo diferente lança `ChaveReutilizadaError`.
 - **Tipos:** derive do schema (`typeof chamados.$inferSelect`, `Static`). Evite `any` e `as`.
 - **Datas:** sempre `timestamp` com `withTimezone: true`; na API, ISO 8601 em UTC.
@@ -92,14 +101,14 @@ O conceito é a ordem de serviço em vias de papel carbono; design em `docs/supe
 - Segredos só no `.env`. Ao criar uma variável, atualize `src/env.ts` e `.env.example`.
 - Só admin cadastra usuários; não existe autocadastro.
 - Sessões ficam no banco, com o hash do token; o token só vai no cookie `HttpOnly`.
-- Toda conferência de senha passa por `conferirSenha` (`auth/service.ts`), que limita as tentativas por conta e endereço de rede, por endereço e por conta.
+- Toda conferência de senha passa por `conferirSenha` (`auth/senhas.ts`), que limita as tentativas por conta e endereço de rede, por endereço e por conta.
 - Usuários são desativados (`ativo`), não excluídos. Desativar ou redefinir a senha encerra as sessões da pessoa.
 - Admin não altera a própria conta por essas rotas, e o sistema nunca pode ficar sem um admin ativo.
 - Comentários internos nunca chegam ao solicitante. Comentários não são editados nem apagados, e chamado fechado não recebe novos.
 - Toda rota nova declara `perfis: [...]` (de `auth/plugin.ts`) e tem testes para 401 e 403. Rota pública é exceção e precisa ser combinada; na demonstração, são `POST /demonstracao/entrar` e `GET /demonstracao`.
 - Nunca devolva nem registre em log senha, hash ou token. Todo erro que vai para o log passa por `resumirErro`.
 - `/openapi` carrega um script de fora e fica desligada em produção. A página do front só aceita o que vem do próprio endereço (`POLITICA`, em `src/web.ts`).
-- Solicitante abre chamados e só alcança os próprios (os demais respondem 404). Atendente e admin veem todos e mudam o status. O filtro fica no service (`visiveisPara`); use-o em toda consulta nova de chamados.
+- Solicitante abre chamados e só alcança os próprios (os demais respondem 404). Atendente e admin veem todos e mudam o status. O filtro fica em `visiveisPara`, no repositório de chamados; use-o em toda consulta nova deles.
 
 ## Entrega
 - Cada PR roda os testes e ensaia a publicação. Na `main`, `entrega.yml` testa, publica em dev, confere e, depois da aprovação, faz o mesmo em produção. Guia: `docs/publicacao.md`.

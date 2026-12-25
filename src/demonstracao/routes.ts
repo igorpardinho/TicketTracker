@@ -2,13 +2,13 @@ import { timingSafeEqual } from "node:crypto";
 import { type Cookie, Elysia, NotFoundError } from "elysia";
 import { eq } from "drizzle-orm";
 import type { Db } from "../db";
+import { usuarioPublico } from "../db/campos";
 import { usuarios } from "../db/schema";
 import { resumirErro } from "../log";
 import type { OrigemDe } from "../modules/auth/origem";
 import { COOKIE_SESSAO, gravarSessao, type Perfil } from "../modules/auth/plugin";
-import { iniciarSessao, sair } from "../modules/auth/service";
-import { usuarioModel } from "../modules/usuarios/model";
-import { camposPublicos } from "../modules/usuarios/service";
+import { iniciarSessao, sair } from "../modules/auth/sessoes";
+import { usuarioModel } from "../modules/model";
 import type { Conexoes } from "./conexoes";
 import { PERSONAS } from "./dados";
 import { PerfilDesativadoError, SemVisitaError } from "./erros";
@@ -121,7 +121,7 @@ export function demonstracaoRoutes({ visitas, conexoes, origemDe, cookieSeguro, 
 
 async function persona(db: Db, perfil: Perfil) {
   const { nome, email } = PERSONAS[perfil];
-  const [usuario] = await db.select(camposPublicos).from(usuarios).where(eq(usuarios.email, email));
+  const [usuario] = await db.select(usuarioPublico).from(usuarios).where(eq(usuarios.email, email));
   if (!usuario?.ativo) throw new PerfilDesativadoError(nome);
   return usuario;
 }
