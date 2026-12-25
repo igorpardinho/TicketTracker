@@ -20,6 +20,13 @@ export const daSituacao = (situacao: Situacao) => SITUACOES.find((s) => s.valor 
 export const lerSituacao = (valor: string | null): Situacao =>
   SITUACOES.find((s) => s.valor === valor)?.valor ?? "aberto";
 
+export function enderecoDaFila({ situacao, busca }: { situacao: Situacao; busca: string }) {
+  const parametros = new URLSearchParams();
+  if (situacao !== "aberto") parametros.set("situacao", situacao);
+  if (busca) parametros.set("busca", busca);
+  return parametros.size ? `/fila?${parametros}` : "/fila";
+}
+
 export function contar(chamados: Chamado[]) {
   const contagem: Record<Situacao, number> = { aberto: 0, em_andamento: 0, resolvido: 0, fechado: 0 };
   for (const { status } of chamados) contagem[status] += 1;

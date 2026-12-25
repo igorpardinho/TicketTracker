@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { contar, filaVazia, filtrar, lerSituacao, type Chamado, type Situacao } from "../../web/src/lib/fila";
+import { contar, enderecoDaFila, filaVazia, filtrar, lerSituacao, type Chamado, type Situacao } from "../../web/src/lib/fila";
 
 const chamado = (id: number, titulo: string, nome: string, status: Situacao): Chamado => ({
   id,
@@ -65,3 +65,10 @@ test.each([
     expect(filaVazia(situacao, { aberto, em_andamento, resolvido, fechado })).toEqual(esperado);
   },
 );
+
+test("o endereço da fila guarda a situação e a busca, sem repetir o padrão", () => {
+  expect(enderecoDaFila({ situacao: "aberto", busca: "" })).toBe("/fila");
+  expect(enderecoDaFila({ situacao: "fechado", busca: "" })).toBe("/fila?situacao=fechado");
+  expect(enderecoDaFila({ situacao: "aberto", busca: "a&b nº" })).toBe("/fila?busca=a%26b+n%C2%BA");
+  expect(enderecoDaFila({ situacao: "fechado", busca: "x" })).toBe("/fila?situacao=fechado&busca=x");
+});

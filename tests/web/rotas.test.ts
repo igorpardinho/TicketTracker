@@ -24,6 +24,10 @@ test.each([
 test("sem sessão, leva ao login e guarda o destino", () => {
   expect(resolver("/entrar", null)).toEqual({ tela: "entrar" });
   expect(resolver("/ficha/48", null)).toEqual({ ir: "/entrar?volta=%2Fficha%2F48" });
+  expect(resolver("/fila?situacao=fechado&busca=a", null)).toEqual({
+    ir: "/entrar?volta=%2Ffila%3Fsituacao%3Dfechado%26busca%3Da",
+  });
+  expect(resolver("/entrar?volta=%2Ffila", null)).toEqual({ tela: "entrar" });
   expect(resolver("/", null)).toEqual({ ir: "/entrar" });
   expect(resolver("/nao-existe", null)).toEqual({ ir: "/entrar" });
 });
@@ -56,6 +60,8 @@ test.each([
   "/",
   "/nao-existe",
   "/contas",
+  "/contas?a=/fila",
+  "/nao-existe?a=/fila",
   "",
   null,
 ])("volta=%p é ignorado", (volta) => {
@@ -65,6 +71,7 @@ test.each([
 test("volta para um endereço permitido", () => {
   expect(destinoSeguro("/ficha/48", "atendente")).toBe("/ficha/48");
   expect(destinoSeguro("/contas", "admin")).toBe("/contas");
+  expect(destinoSeguro("/fila?situacao=fechado", "atendente")).toBe("/fila?situacao=fechado");
 });
 
 test("o menu mostra só o que o perfil acessa", () => {

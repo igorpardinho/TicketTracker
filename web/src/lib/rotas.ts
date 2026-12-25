@@ -29,7 +29,10 @@ export const telaInicial = (perfil: Perfil) => (perfil === "solicitante" ? "/can
 export const linksDoMenu = (perfil: Perfil) =>
   TELAS.filter((t) => t.perfis.includes(perfil)).map(({ texto, caminho }) => ({ texto, caminho }));
 
-function encontrar(caminho: string): { destino: Destino; perfis: Perfil[] } | undefined {
+const semParametros = (endereco: string) => endereco.split("?")[0]!;
+
+function encontrar(endereco: string): { destino: Destino; perfis: Perfil[] } | undefined {
+  const caminho = semParametros(endereco);
   const digitos = /^\/ficha\/([1-9]\d*)$/.exec(caminho)?.[1];
   if (digitos) return Number(digitos) <= MAIOR_ID ? { destino: { tela: "ficha", id: Number(digitos) }, perfis: TODOS } : undefined;
   const fixa = TELAS.find((t) => t.caminho === caminho);
@@ -37,11 +40,11 @@ function encontrar(caminho: string): { destino: Destino; perfis: Perfil[] } | un
 }
 
 // Diz qual tela mostrar em um endereço ou para onde levar a pessoa.
-export function resolver(caminho: string, usuario: Usuario | null): Destino | { ir: string } {
-  const achado = encontrar(caminho);
+export function resolver(endereco: string, usuario: Usuario | null): Destino | { ir: string } {
+  const achado = encontrar(endereco);
   if (!usuario) {
-    if (caminho === "/entrar") return { tela: "entrar" };
-    return { ir: achado ? `/entrar?volta=${encodeURIComponent(caminho)}` : "/entrar" };
+    if (semParametros(endereco) === "/entrar") return { tela: "entrar" };
+    return { ir: achado ? `/entrar?volta=${encodeURIComponent(endereco)}` : "/entrar" };
   }
   if (!achado?.perfis.includes(usuario.perfil)) return { ir: telaInicial(usuario.perfil) };
   return achado.destino;

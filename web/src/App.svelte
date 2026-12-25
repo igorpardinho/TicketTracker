@@ -6,9 +6,10 @@
   import { sessao } from "./lib/sessao.svelte";
   import EmBreve from "./telas/EmBreve.svelte";
   import Entrar from "./telas/Entrar.svelte";
+  import Fila from "./telas/Fila.svelte";
   import SemConexao from "./telas/SemConexao.svelte";
 
-  const destino = $derived(resolver(navegacao.caminho, sessao.usuario));
+  const destino = $derived(resolver(navegacao.endereco, sessao.usuario));
   const titulo = $derived("ir" in destino ? "" : tituloDaTela(destino));
 
   onMount(() => {
@@ -18,7 +19,7 @@
   $effect(() => {
     if (sessao.estado !== "pronta" || !("ir" in destino)) return;
     const acabouDeEntrar = navegacao.caminho === "/entrar" && sessao.usuario;
-    const volta = new URLSearchParams(location.search).get("volta");
+    const volta = navegacao.parametros.get("volta");
     navegacao.ir(acabouDeEntrar ? destinoSeguro(volta, acabouDeEntrar.perfil) : destino.ir, { trocar: true });
   });
 
@@ -46,15 +47,17 @@
   {:else if sessao.usuario}
     <Cabecalho usuario={sessao.usuario} />
     <main>
-      <EmBreve {titulo} />
+      {#if destino.tela === "fila"}
+        <Fila />
+      {:else}
+        <EmBreve {titulo} />
+      {/if}
     </main>
   {/if}
 {/if}
 
 <style>
   main {
-    max-width: 560px;
-    margin: 0 auto;
     padding: 40px 20px 72px;
   }
 
