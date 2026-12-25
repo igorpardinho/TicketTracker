@@ -103,7 +103,7 @@ test("chamado inexistente responde 404 e sem login responde 401", async () => {
   expect((await listar()).status).toBe(401);
 });
 
-test.each(["  ", "x".repeat(5001)])("texto inválido responde 422", async (texto) => {
+test.each(["  ", "x".repeat(5001), "a\u0000b"])("texto inválido responde 422", async (texto) => {
   const res = await comentar(ana, { texto });
   expect(res.status).toBe(422);
   expect(await res.json()).toEqual({ erro: "Dados inválidos", campos: ["texto"] });

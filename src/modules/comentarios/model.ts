@@ -1,7 +1,8 @@
 import { t } from "elysia";
+import { textoModel } from "../model";
 
 export const novoComentarioModel = t.Object({
-  texto: t.String({ pattern: "\\S", maxLength: 5000 }),
+  texto: textoModel(5000),
   interno: t.Optional(t.Boolean()),
 });
 
