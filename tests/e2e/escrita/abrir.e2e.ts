@@ -207,7 +207,7 @@ test("quem sai da tela durante o envio fica onde está", async ({ page }) => {
   await expect(page).toHaveURL("/senha");
   await page.getByRole("link", { name: "Abrir chamado" }).click();
   await expect(problema(page)).toHaveValue("");
-  await page.getByRole("link", { name: "Meus chamados" }).click();
+  await page.getByRole("link", { name: "Meus chamados", exact: true }).click();
   await expect(canhoto(page, "Saiu durante o envio")).toBeVisible();
 });
 
@@ -230,4 +230,83 @@ test("nada na tela fala de via interna ou de equipe", async ({ page }) => {
   await page.goto("/abrir");
   await expect(problema(page)).toBeVisible();
   expect(await page.locator("body").innerText()).not.toMatch(/intern|equipe/i);
+});
+
+const avisoDeAberto = (page: Page) => page.getByRole("status").filter({ hasText: /Chamado nº \d{4,} aberto\./ });
+
+// Envia, a API grava, e a rede cai antes da confirmação e da conferência. Devolve a função que religa a rede.
+async function perderConfirmacaoEConferencia(page: Page, nome: string) {
+  const lista = page.waitForResponse("**/chamados");
+  await page.goto("/abrir");
+  await (await lista).finished();
+  await page.route("**/chamados", async (rota) => {
+    if (rota.request().method() === "POST") await rota.fetch();
+    await rota.abort();
+  });
+  await escrever(page, nome);
+  await botao(page).click();
+  await expect(page.getByRole("alert")).toHaveText(NAO_CONFIRMOU);
+  return () => page.unroute("**/chamados");
+}
+
+test("se a conferência também falhar, enviar de novo não abre outro igual", async ({ page }) => {
+  const religar = await perderConfirmacaoEConferencia(page, "Conferência falhou");
+  await religar();
+  await botao(page).click();
+  await expect(canhoto(page, "Conferência falhou")).toBeFocused();
+  expect(await gravados(page, "Conferência falhou")).toHaveLength(1);
+});
+
+test("ainda sem rede, enviar de novo só repete o aviso", async ({ page }) => {
+  await perderConfirmacaoEConferencia(page, "Ainda sem rede");
+  const envios = contarEnvios(page);
+  await botao(page).click();
+  await expect(botao(page)).toHaveAttribute("aria-disabled", "false");
+  await expect(page.getByRole("alert")).toHaveText(NAO_CONFIRMOU);
+  await expect(problema(page)).toHaveValue("Ainda sem rede");
+  expect(envios).toEqual([]);
+});
+
+test("quando a lista volta com o chamado, a tela avisa e limpa o formulário", async ({ page }) => {
+  await page.clock.install();
+  const religar = await perderConfirmacaoEConferencia(page, "Reconhecido depois");
+  await religar();
+  await page.clock.runFor(15_000);
+  await expect(avisoDeAberto(page)).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(problema(page)).toHaveValue("");
+  await avisoDeAberto(page).getByRole("link", { name: "Ver em Meus chamados" }).click();
+  await expect(canhoto(page, "Reconhecido depois")).toBeVisible();
+});
+
+test("o aviso não apaga o que a pessoa já mudou no texto", async ({ page }) => {
+  await page.clock.install();
+  const religar = await perderConfirmacaoEConferencia(page, "Mudou o texto");
+  await problema(page).fill("Mudou o texto, de novo");
+  await religar();
+  await page.clock.runFor(15_000);
+  await expect(avisoDeAberto(page)).toBeVisible();
+  await expect(problema(page)).toHaveValue("Mudou o texto, de novo");
+});
+
+test("quem sai e volta durante o envio vê que o chamado foi aberto", async ({ page }) => {
+  await page.goto("/abrir");
+  let liberar = () => {};
+  const liberada = new Promise<void>((pronto) => (liberar = pronto));
+  await page.route("**/chamados", async (rota) => {
+    if (rota.request().method() !== "POST") return rota.fallback();
+    const response = await rota.fetch();
+    await liberada;
+    await rota.fulfill({ response });
+  });
+  await escrever(page, "Saiu e voltou");
+  await botao(page).click();
+  await page.getByRole("link", { name: "Trocar senha" }).click();
+  await page.getByRole("link", { name: "Abrir chamado" }).click();
+  await expect(problema(page)).toHaveValue("Saiu e voltou");
+  await expect(botao(page)).toHaveAttribute("aria-disabled", "true");
+  liberar();
+  await expect(avisoDeAberto(page)).toBeVisible();
+  await expect(problema(page)).toHaveValue("");
+  await expect(page).toHaveURL("/abrir");
 });

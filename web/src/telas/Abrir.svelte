@@ -1,16 +1,17 @@
 <script lang="ts">
-  import { onDestroy, tick } from "svelte";
+  import { onDestroy, tick, untrack } from "svelte";
   import BotaoCaneta from "../componentes/BotaoCaneta.svelte";
   import Canhoto from "../componentes/Canhoto.svelte";
   import Campo from "../componentes/Campo.svelte";
   import Folha from "../componentes/Folha.svelte";
   import { acharRecemAberto, avisoDeLimite, LIMITES, type Pedido } from "../lib/abertura";
-  import { api, pedir, type Falha } from "../lib/api";
+  import { api, pedir } from "../lib/api";
   import { Consulta, lerGuardado } from "../lib/consulta.svelte";
   import type { Chamado } from "../lib/fila";
+  import { numero } from "../lib/formato";
   import { memoria } from "../lib/memoria";
   import { comMovimento } from "../lib/movimento";
-  import { navegacao } from "../lib/navegacao.svelte";
+  import { navegacao, seguirLink } from "../lib/navegacao.svelte";
   import { aberturas } from "../lib/rascunhos";
   import type { Usuario } from "../lib/rotas";
   import { sessao } from "../lib/sessao.svelte";
@@ -45,6 +46,49 @@
   let aberta = true;
   onDestroy(() => (aberta = false));
 
+  // Um envio sem confirmação: o texto e a lista de antes dele, para reconhecer o chamado quando a rede voltar.
+  type Pendente = { texto: Pedido; antes: Chamado[] | undefined };
+  const PENDENTE = "abrir/pendente";
+  const NOVO = "canhotos/novo";
+  // A pessoa pode ter mudado durante um envio.
+  const guardar = (nome: string, valor: unknown) => {
+    if (String(memoria.dono) === chave) memoria.guardar(nome, valor);
+  };
+
+  // O número de um chamado aberto sem que esta tela levasse a pessoa até o canhoto dele.
+  let aviso = $state<number>();
+
+  function acharPendente(lista: Chamado[]) {
+    const pendente = memoria.ler<Pendente>(PENDENTE);
+    const achado = pendente && acharRecemAberto(pendente.antes, lista, pendente.texto);
+    if (!achado) return undefined;
+    memoria.apagar(PENDENTE);
+    // Se a pessoa já mudou o texto, ele continua no formulário.
+    const igual = pedido.titulo === pendente.texto.titulo && pedido.descricao === pendente.texto.descricao;
+    return { achado, igual };
+  }
+
+  // A lista voltou a chegar: o chamado sem confirmação pode estar nela.
+  $effect(() => {
+    const lista = consulta.dados;
+    if (ocupado || !lista) return;
+    untrack(() => {
+      const pendente = acharPendente(lista);
+      if (!pendente) return;
+      aviso = pendente.achado.id;
+      if (pendente.igual) aberturas.escrever(chave, SEM_ERROS);
+    });
+  });
+
+  // Um envio feito antes de a pessoa sair e voltar a esta tela terminou.
+  $effect(() => {
+    if (ocupado) return;
+    const novo = memoria.ler<number>(NOVO);
+    if (!novo) return;
+    memoria.apagar(NOVO);
+    aviso = novo;
+  });
+
   function mudar(parte: Partial<Pedido>) {
     for (const campo of Object.keys(parte)) erros = { ...erros, [campo]: "" };
     aberturas.escrever(chave, { ...pedido, ...parte });
@@ -58,11 +102,10 @@
     return novos.titulo !== "" || novos.descricao !== "";
   }
 
-  // Sem resposta, o chamado pode ter sido gravado: procura por ele antes de falar em erro.
-  async function conferir(texto: Pedido, antes: Chamado[] | undefined, falha: Falha) {
-    const emDia = await consulta.refazer();
-    const achado = emDia ? acharRecemAberto(antes, lerGuardado<Chamado[]>("chamados") ?? [], texto) : undefined;
-    return achado ?? (emDia && antes ? falha.texto : NAO_CONFIRMOU);
+  // Procura na lista atual o chamado sem confirmação. Devolve null se não deu para consultar.
+  async function conferir() {
+    if (!(await consulta.refazer())) return null;
+    return { pendente: acharPendente(lerGuardado<Chamado[]>("chamados") ?? []) };
   }
 
   async function enviar(evento: SubmitEvent) {
@@ -75,36 +118,55 @@
     if (marcar(faltando)) return;
 
     const texto = pedido;
-    const antes = consulta.dados;
+    aviso = undefined;
     aberturas.comecarEnvio(chave);
+    // O envio anterior pode ter chegado: só abre outro depois de conferir.
+    if (memoria.ler<Pendente>(PENDENTE)?.antes) {
+      const conferido = await conferir();
+      if (!conferido) return aberturas.falhou(chave, NAO_CONFIRMOU);
+      if (conferido.pendente?.igual) return concluir(conferido.pendente.achado, texto);
+      if (conferido.pendente) {
+        aviso = conferido.pendente.achado.id;
+        return aberturas.falhou(chave, null);
+      }
+    }
+    const antes = consulta.dados;
     const { dados, falha } = await pedir(api.chamados.post(texto));
     if (falha?.status === 401) {
       // A tela de login já explica.
       aberturas.falhou(chave, null);
       return sessao.venceu();
     }
-    const resultado = dados ?? (falha.status === 0 ? await conferir(texto, antes, falha) : falha.texto);
-    if (typeof resultado === "string") {
-      aberturas.falhou(chave, resultado);
+    if (falha?.status === 0) {
+      // Sem resposta, o chamado pode ter sido gravado: procura por ele antes de falar em erro.
+      guardar(PENDENTE, { texto, antes } satisfies Pendente);
+      const achado = (await conferir())?.pendente?.achado;
+      if (achado) return concluir(achado, texto);
+      return aberturas.falhou(chave, NAO_CONFIRMOU);
+    }
+    if (falha) {
+      aberturas.falhou(chave, falha.texto);
       await tick();
       marcar({
-        titulo: falha?.campos.includes("titulo") ? "Confira este campo" : "",
-        descricao: falha?.campos.includes("descricao") ? "Confira este campo" : "",
+        titulo: falha.campos.includes("titulo") ? "Confira este campo" : "",
+        descricao: falha.campos.includes("descricao") ? "Confira este campo" : "",
       });
       return;
     }
-    concluir(resultado, texto);
+    concluir(dados, texto);
   }
 
   async function concluir(chamado: Chamado, texto: Pedido) {
     enviado = texto;
     solto = chamado;
+    guardar(PENDENTE, undefined);
+    // A próxima tela que falar disso, a pilha ou esta reaberta, encontra o número aqui.
+    guardar(NOVO, chamado.id);
     aberturas.entregue(chave);
     consulta.mudar((lista) => [chamado, ...lista.filter((c) => c.id !== chamado.id)]);
     if (aberta) await destacar();
     // Quem já foi para outra tela fica nela.
     if (!aberta) return;
-    memoria.guardar("canhotos/novo", chamado.id);
     navegacao.ir("/canhotos", { chamado: chamado.id });
   }
 
@@ -149,7 +211,15 @@
         aoMudar={(descricao) => mudar({ descricao })}
         bind:this={descricao}
       />
-      {#if erro}<p role="alert">{erro}</p>{/if}
+      {#if erro && !aviso}<p role="alert">{erro}</p>{/if}
+      <div role="status">
+        {#if aviso}
+          <p class="aberto">
+            Chamado nº {numero(aviso)} aberto.
+            <a href="/canhotos" onclick={seguirLink}>Ver em Meus chamados</a>
+          </p>
+        {/if}
+      </div>
       <BotaoCaneta tipo="submit" {ocupado}>Abrir chamado</BotaoCaneta>
     </form>
   </Folha>
@@ -187,5 +257,10 @@
     margin: 0 0 14px;
     color: var(--numerador);
     font-weight: 600;
+  }
+
+  .aberto,
+  .aberto a {
+    color: var(--impresso);
   }
 </style>
