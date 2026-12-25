@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core";
+import { boolean, index, integer, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 
 export const perfil = pgEnum("perfil", ["solicitante", "atendente", "admin"]);
 export const statusChamado = pgEnum("status_chamado", ["aberto", "em_andamento", "resolvido", "fechado"]);
@@ -17,6 +17,9 @@ export const usuarios = pgTable(
   (t) => [uniqueIndex("usuarios_email_unico").on(sql`lower(${t.email})`)],
 );
 
+// Criada por quem envia, para um reenvio devolver o que já foi gravado. É única por pessoa.
+const chaveIdempotencia = () => uuid("chave_idempotencia");
+
 export const chamados = pgTable(
   "chamados",
   {
@@ -28,8 +31,12 @@ export const chamados = pgTable(
     usuarioId: integer("usuario_id")
       .notNull()
       .references(() => usuarios.id, { onDelete: "restrict" }),
+    chaveIdempotencia: chaveIdempotencia(),
   },
-  (t) => [index("chamados_usuario_id_idx").on(t.usuarioId)],
+  (t) => [
+    index("chamados_usuario_id_idx").on(t.usuarioId),
+    uniqueIndex("chamados_chave_unica").on(t.usuarioId, t.chaveIdempotencia),
+  ],
 );
 
 export const sessoes = pgTable(
@@ -72,6 +79,10 @@ export const comentarios = pgTable(
     // Interno: visível só para atendente e admin.
     interno: boolean().notNull().default(false),
     dataCriacao: timestamp("data_criacao", { withTimezone: true }).notNull().defaultNow(),
+    chaveIdempotencia: chaveIdempotencia(),
   },
-  (t) => [index("comentarios_chamado_id_idx").on(t.chamadoId)],
+  (t) => [
+    index("comentarios_chamado_id_idx").on(t.chamadoId),
+    uniqueIndex("comentarios_chave_unica").on(t.autorId, t.chaveIdempotencia),
+  ],
 );

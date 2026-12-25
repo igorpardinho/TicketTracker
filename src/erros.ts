@@ -11,6 +11,7 @@ import {
 } from "./modules/auth/service";
 import { ChamadoNaoEncontradoError, TransicaoInvalidaError } from "./modules/chamados/service";
 import { ChamadoFechadoError } from "./modules/comentarios/service";
+import { ChaveReutilizadaError } from "./modules/idempotencia";
 import { EmailEmUsoError, UsuarioNaoEncontradoError } from "./modules/usuarios/service";
 
 // Converte erros em respostas HTTP sem expor detalhes internos nem valores enviados.
@@ -40,6 +41,9 @@ export const tratamentoDeErros = new Elysia({ name: "erros" }).onError({ as: "gl
   ) {
     return status(409, { erro: error.message });
   }
+
+  // O código permite a quem enviou distinguir este dos outros conflitos.
+  if (error instanceof ChaveReutilizadaError) return status(409, { erro: error.message, codigo: "chave_reutilizada" });
 
   if (code === "VALIDATION" && error.type !== "response") {
     const campos = [...new Set(error.all.map((e) => ("path" in e ? String(e.path).slice(1) : "")))].filter(Boolean);

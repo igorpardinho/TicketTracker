@@ -95,6 +95,65 @@ test("comentário enviado durante o fechamento espera e é recusado", async () =
   expect(await banco.db.select().from(comentarios)).toHaveLength(0);
 });
 
+const enviar = (cookie: string, chave: string, dados: object = { texto: "oi" }, id = chamadoId) =>
+  api.pedir("POST", `/chamados/${id}/comentarios`, dados, cookie, undefined, chave);
+const total = () => banco.db.$count(comentarios);
+const REUTILIZADA = { erro: "Este envio já foi recebido com outro conteúdo", codigo: "chave_reutilizada" };
+
+test("reenviar com a mesma chave devolve o comentário original", async () => {
+  const chave = crypto.randomUUID();
+  const [primeiro, segundo] = [await enviar(ana, chave), await enviar(ana, chave, { texto: " oi " })];
+  expect([primeiro.status, segundo.status]).toEqual([201, 201]);
+  expect(await segundo.json()).toEqual(await primeiro.json());
+  expect(await total()).toBe(1);
+});
+
+test("cinco envios simultâneos com a mesma chave gravam um comentário só", async () => {
+  const chave = crypto.randomUUID();
+  const respostas = await Promise.all(Array.from({ length: 5 }, () => enviar(ana, chave)));
+  expect(respostas.map((r) => r.status)).toEqual([201, 201, 201, 201, 201]);
+  const ids = await Promise.all(respostas.map(async (r) => ((await r.json()) as Comentario).id));
+  expect(new Set(ids).size).toBe(1);
+  expect(await total()).toBe(1);
+});
+
+test("reenviar depois do fechamento devolve o comentário já gravado", async () => {
+  const chave = crypto.randomUUID();
+  const { id } = (await (await enviar(ana, chave)).json()) as Comentario;
+  await banco.db.update(chamados).set({ status: "fechado" });
+  const repetido = await enviar(ana, chave);
+  expect(repetido.status).toBe(201);
+  expect(await repetido.json()).toMatchObject({ id });
+  const novo = await enviar(ana, crypto.randomUUID());
+  expect(novo.status).toBe(409);
+  expect(await novo.json()).not.toHaveProperty("codigo");
+});
+
+test("a mesma chave com outro texto, visibilidade ou chamado responde 409", async () => {
+  const atendente = await api.entrarComo("atendente");
+  const outro = await api.pedir("POST", "/chamados", { titulo: "Mouse", descricao: "Parou" }, ana);
+  const { id: outroId } = (await outro.json()) as { id: number };
+  const chave = crypto.randomUUID();
+  await enviar(atendente, chave);
+  for (const res of [
+    await enviar(atendente, chave, { texto: "outro" }),
+    await enviar(atendente, chave, { texto: "oi", interno: true }),
+    await enviar(atendente, chave, { texto: "oi" }, outroId),
+  ]) {
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual(REUTILIZADA);
+  }
+  expect(await total()).toBe(1);
+});
+
+test("a chave de uma pessoa não alcança o comentário de outra", async () => {
+  const atendente = await api.entrarComo("atendente");
+  const chave = crypto.randomUUID();
+  expect(await (await enviar(ana, chave)).json()).toMatchObject({ autor: { nome: "ana" } });
+  expect(await (await enviar(atendente, chave)).json()).toMatchObject({ autor: { nome: "atendente" } });
+  expect(await total()).toBe(2);
+});
+
 test("chamado inexistente responde 404 e sem login responde 401", async () => {
   const atendente = await api.entrarComo("atendente");
   expect((await comentar(atendente, { texto: "x" }, 999_999)).status).toBe(404);

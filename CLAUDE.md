@@ -47,6 +47,7 @@ Estrutura atual:
 - `src/modules/auth/`: login, sessões e `plugin.ts`, que protege as rotas
 - `src/modules/usuarios/`: cadastro, listagem e rotas de administração de contas
 - `src/modules/model.ts`: schemas comuns aos módulos
+- `src/modules/idempotencia.ts`: o erro de chave de envio reutilizada
 - `src/modules/chamados/`: abertura, consulta e mudança de status; as transições ficam em `ORIGENS`, no `service.ts`
 - `src/modules/comentarios/`: conversa do chamado
 - `src/demonstracao/`: demonstração pública, por fora do sistema: `app.ts` acha a visita pelo cookie e entrega o pedido ao `createApp` ligado ao banco dela; `visitas.ts` tem as regras e os limites. Nada fora desta pasta a importa. Prefixo de rota novo no sistema entra em `CAMINHOS_DO_SISTEMA`
@@ -65,7 +66,7 @@ Regras:
 - Passe dependências por parâmetro, como em `createApp({ db })` e `chamadosRoutes(db)`. Não crie conexões globais nem ao importar um módulo.
 - Um módulo usa outro por `service.ts`, `model.ts` ou `auth/plugin.ts`, nunca por `routes.ts`.
 - O front importa de `src/` só tipos (`import type`) e chama a API por `pedir(api...)`, em `web/src/lib/api.ts`.
-- Tela que mostra dados da API usa `Consulta` (`web/src/lib/consulta.svelte.ts`), que os mantém em dia. O que muda a visão, como filtro e busca, fica na URL. O que fica em `memoria` some quando a pessoa muda. O que a API confirmou entra na tela por `consulta.mudar`, que descarta consultas mais antigas. Texto ainda não enviado fica em `Rascunhos` (`web/src/lib/rascunhos.ts`), com o dono na chave. Senha digitada fica só no estado do componente.
+- Tela que mostra dados da API usa `Consulta` (`web/src/lib/consulta.svelte.ts`), que os mantém em dia. O que muda a visão, como filtro e busca, fica na URL. O que fica em `memoria` some quando a pessoa muda. O que a API confirmou entra na tela por `consulta.mudar`, que descarta consultas mais antigas. Texto ainda não enviado fica em `Rascunhos` (`web/src/lib/rascunhos.ts`), com o dono na chave, junto da chave de idempotência do envio (`envio.ts`). Senha digitada fica só no estado do componente.
 - Movimento feito em código pergunta antes a `comMovimento()` (`web/src/lib/movimento.ts`).
 - Endereço novo no front entra em `web/src/lib/rotas.ts` e em `src/web.ts`, e não pode repetir um da API.
 - Não crie camada de repository, interfaces com uma só implementação nem abstrações para uso futuro.
@@ -74,6 +75,7 @@ Regras:
 - **Rotas:** declare `body`, `params`, `query` e `response` com `t`. A resposta expõe só os campos do `model.ts`, nunca a linha do banco inteira por padrão.
 - **Erros:** o service lança erros de domínio, como `UsuarioComChamadosError`; a camada HTTP os converte em status. Não exponha mensagens do Postgres ao cliente.
 - **Integridade:** garanta unicidade, chaves estrangeiras e enums no banco, não só no código. O código do erro do Postgres fica em `error.cause.code` (`23505` = duplicado).
+- **Reenvio:** criação que a pessoa pode repetir sem saber se a primeira chegou aceita `Idempotency-Key` (`cabecalhoDeEnvio`), guardada no registro com índice único por pessoa. Mesma chave e mesmo conteúdo devolvem o original; conteúdo diferente lança `ChaveReutilizadaError`.
 - **Tipos:** derive do schema (`typeof chamados.$inferSelect`, `Static`). Evite `any` e `as`.
 - **Datas:** sempre `timestamp` com `withTimezone: true`; na API, ISO 8601 em UTC.
 - **Nomes:** domínio em português (`chamados`, `usuarioId`), termos técnicos em inglês (`service`, `createDb`). Colunas em `snake_case`.

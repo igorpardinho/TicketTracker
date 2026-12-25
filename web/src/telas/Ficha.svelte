@@ -34,29 +34,25 @@
   let vias = $state<ReturnType<typeof Vias>>();
   let novo = $state<number>();
 
-  async function comentar(texto: string, interno: boolean) {
-    const { dados: comentario, falha } = await pedir(api.chamados({ id }).comentarios.post({ texto, interno }));
+  async function comentar(texto: string, interno: boolean, chaveDeEnvio: string) {
+    const { dados: comentario, falha } = await pedir(
+      api.chamados({ id }).comentarios.post({ texto, interno }, { headers: { "idempotency-key": chaveDeEnvio } }),
+    );
     if (comentario) {
       novo = comentario.id;
       if (!interno) vias?.pular();
       consulta.mudar(({ chamado, comentarios }) => ({
         chamado,
-        // Uma consulta pode ter trazido o comentário antes desta resposta.
-        comentarios: [...comentarios.filter((c) => c.id !== comentario.id), comentario],
+        // Uma consulta pode ter trazido o comentário antes desta resposta, já no lugar certo.
+        comentarios: comentarios.some((c) => c.id === comentario.id) ? comentarios : [...comentarios, comentario],
       }));
     } else if (falha.status === 401) {
       sessao.venceu();
     } else {
       // O chamado pode ter mudado, ou o comentário ter sido gravado sem a confirmação chegar.
-      // Enquanto a conversa não chega, não dá para enviar de novo.
-      const emDia = await consulta.refazer();
+      // O aviso só aparece com a conversa em dia, para a pessoa já ver nela o que chegou.
+      await consulta.refazer();
       focarSeFechou();
-      if (falha.status === 0) {
-        const texto = emDia
-          ? "O servidor não confirmou o envio. Confira se ela já aparece na conversa antes de enviar de novo"
-          : "O servidor não confirmou o envio, e a conversa não pôde ser atualizada. Espere a conexão voltar para ver se a mensagem chegou";
-        return { ...falha, texto };
-      }
     }
     return falha;
   }
@@ -135,7 +131,7 @@
         rotulo={daEquipe ? `Resposta para ${dados.chamado.usuario.nome}` : "Sua resposta"}
         textoDoBotao="Responder"
         {fechado}
-        aoEnviar={(texto) => comentar(texto, false)}
+        aoEnviar={(texto, chaveDeEnvio) => comentar(texto, false, chaveDeEnvio)}
       />
       {#if daEquipe}
         <Situacao
@@ -164,7 +160,7 @@
       rotulo="Anotação para a equipe"
       textoDoBotao="Anotar"
       {fechado}
-      aoEnviar={(texto) => comentar(texto, true)}
+      aoEnviar={(texto, chaveDeEnvio) => comentar(texto, true, chaveDeEnvio)}
     />
   {/if}
 {/snippet}

@@ -65,10 +65,10 @@ Na primeira vez, instale o navegador dos testes de tela: `bunx --bun playwright 
 | `GET /usuarios` | Admin |
 | `PUT /usuarios/:id/senha` | Admin; redefine a senha de outra pessoa |
 | `PATCH /usuarios/:id/ativo` | Admin; desativa ou reativa outra conta |
-| `POST /chamados` | Solicitante |
+| `POST /chamados` | Solicitante; aceita `Idempotency-Key` |
 | `GET /chamados` e `GET /chamados/:id` | Todos com login; solicitante vê só os próprios |
 | `PATCH /chamados/:id/status` | Atendente e admin |
-| `GET` e `POST /chamados/:id/comentarios` | Quem pode ver o chamado; só atendente e admin veem e criam comentários internos |
+| `GET` e `POST /chamados/:id/comentarios` | Quem pode ver o chamado; só atendente e admin veem e criam comentários internos; o `POST` aceita `Idempotency-Key` |
 
 O status segue `aberto` → `em_andamento` → `resolvido` → `fechado`. Um chamado `resolvido` pode voltar para `aberto`; `fechado` é definitivo.
 

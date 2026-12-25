@@ -106,6 +106,70 @@ test("admin muda o status, solicitante não", async () => {
   expect((await mudarStatus(id, "em_andamento", await api.entrarComo("admin"))).status).toBe(200);
 });
 
+const abrir = (cookie: string, chave?: string, dados: object = impressora) =>
+  api.pedir("POST", "/chamados", dados, cookie, undefined, chave);
+const total = () => banco.db.$count(chamados);
+const novaChave = () => crypto.randomUUID();
+
+test("reenviar com a mesma chave devolve o chamado original", async () => {
+  const ana = await api.entrarComo("solicitante", "ana");
+  const chave = novaChave();
+  const [primeiro, segundo] = [await abrir(ana, chave), await abrir(ana, chave)];
+  expect([primeiro.status, segundo.status]).toEqual([201, 201]);
+  expect(await segundo.json()).toEqual(await primeiro.json());
+  expect(await total()).toBe(1);
+});
+
+test("cinco envios simultâneos com a mesma chave abrem um chamado só", async () => {
+  const ana = await api.entrarComo("solicitante", "ana");
+  const chave = novaChave();
+  const respostas = await Promise.all(Array.from({ length: 5 }, () => abrir(ana, chave)));
+  expect(respostas.map((r) => r.status)).toEqual([201, 201, 201, 201, 201]);
+  const ids = await Promise.all(respostas.map(async (r) => ((await r.json()) as { id: number }).id));
+  expect(new Set(ids).size).toBe(1);
+  expect(await total()).toBe(1);
+});
+
+test.each([{ titulo: "Mouse" }, { descricao: "Outra" }])("a mesma chave com %p diferente responde 409", async (outro) => {
+  const ana = await api.entrarComo("solicitante", "ana");
+  const chave = novaChave();
+  await abrir(ana, chave);
+  const res = await abrir(ana, chave, { ...impressora, ...outro });
+  expect(res.status).toBe(409);
+  expect(await res.json()).toEqual({ erro: "Este envio já foi recebido com outro conteúdo", codigo: "chave_reutilizada" });
+  expect(await total()).toBe(1);
+});
+
+test("espaços nas pontas não contam como outro conteúdo", async () => {
+  const ana = await api.entrarComo("solicitante", "ana");
+  const chave = novaChave();
+  const [primeiro, segundo] = [await abrir(ana, chave), await abrir(ana, chave, { ...impressora, titulo: "  Impressora  " })];
+  expect(segundo.status).toBe(201);
+  expect(await segundo.json()).toEqual(await primeiro.json());
+});
+
+test("a chave de uma pessoa não alcança o chamado de outra", async () => {
+  const chave = novaChave();
+  const daAna = await abrir(await api.entrarComo("solicitante", "ana"), chave);
+  const daBia = await abrir(await api.entrarComo("solicitante", "bia"), chave);
+  expect(await daAna.json()).toMatchObject({ usuario: { nome: "ana" } });
+  expect(await daBia.json()).toMatchObject({ usuario: { nome: "bia" } });
+  expect(await total()).toBe(2);
+});
+
+test("sem chave, dois envios iguais abrem dois chamados", async () => {
+  const ana = await api.entrarComo("solicitante", "ana");
+  await abrir(ana);
+  await abrir(ana);
+  expect(await total()).toBe(2);
+});
+
+test.each(["abc", "urn:uuid:7d444840-9dc0-41d1-b245-5ffdce74fad2"])("a chave %p, que não é um UUID, responde 422", async (chave) => {
+  const res = await abrir(await api.entrarComo("solicitante"), chave);
+  expect(res.status).toBe(422);
+  expect(await res.json()).toEqual({ erro: "Dados inválidos", campos: ["idempotency-key"] });
+});
+
 test("duas mudanças simultâneas iguais: só uma vale", async () => {
   const { id } = await abrirChamado(await api.entrarComo("solicitante"));
   const atendente = await api.entrarComo("atendente");

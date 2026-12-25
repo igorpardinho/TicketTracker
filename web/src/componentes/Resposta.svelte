@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Falha } from "../lib/api";
+  import { avisoComChamadoFechado, avisoDoEnvio, jaEnviado } from "../lib/envio";
   import { chaveDaVia, respostas, type Via } from "../lib/rascunhos";
   import BotaoCaneta from "./BotaoCaneta.svelte";
 
@@ -10,7 +11,7 @@
     rotulo: string;
     textoDoBotao: string;
     fechado: boolean;
-    aoEnviar: (texto: string) => Promise<Falha | null>;
+    aoEnviar: (texto: string, chaveDeEnvio: string) => Promise<Falha | null>;
   } = $props();
 
   // O limite da API.
@@ -20,6 +21,7 @@
   // O que a pessoa digita é só dela: as atualizações do chamado não mexem aqui.
   const chave = $derived(chaveDaVia(usuarioId, chamadoId, via));
   const { conteudo: texto, enviando, erro } = $derived(respostas.ler(chave));
+  const aviso = $derived(fechado ? avisoComChamadoFechado(erro) : erro);
   let vazio = $state(false);
   let enviada = $state(false);
   let formulario = $state<HTMLFormElement>();
@@ -39,10 +41,13 @@
 
     // Se a pessoa sair da ficha durante o envio, as props deixam de valer.
     const doEnvio = chave;
-    respostas.comecarEnvio(doEnvio);
-    const falha = await aoEnviar(texto);
-    // Com a sessão vencida, a pessoa vai para a tela de login, que já explica.
-    if (falha) return respostas.falhou(doEnvio, falha.status === 401 ? null : falha.texto);
+    const falha = await aoEnviar(texto, respostas.comecarEnvio(doEnvio));
+    if (falha) {
+      // Com a sessão vencida, a pessoa vai para a tela de login, que já explica.
+      respostas.falhou(doEnvio, falha.status === 401 ? null : avisoDoEnvio(falha));
+      if (jaEnviado(falha)) respostas.trocarChave(doEnvio);
+      return;
+    }
     respostas.entregue(doEnvio);
     enviada = true;
     // Quem foi escrever na outra via ou ler o começo da conversa continua onde está.
@@ -66,7 +71,7 @@
       bind:this={campo}
     ></textarea>
     <p id="{id}-dica" class="dica">{vazio ? "Escreva antes de enviar" : ""}</p>
-    {#if erro}<p role="alert">{erro}</p>{/if}
+    {#if aviso}<p role="alert">{aviso}</p>{/if}
     <div class="acoes">
       {#if !fechado}<BotaoCaneta tipo="submit" ocupado={enviando}>{textoDoBotao}</BotaoCaneta>{/if}
       <span aria-live="polite">{enviada ? (via === "branca" ? "Resposta enviada" : "Anotação guardada") : ""}</span>
