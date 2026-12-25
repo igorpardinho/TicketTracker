@@ -57,7 +57,7 @@ O codespace atual não tem Node nem as bibliotecas do Chromium. Antes da Tarefa 
 
 ---
 
-### Tarefa 1: Front compilado e servido pela API
+### Task 1: Front compilado e servido pela API
 
 **Files:**
 - Create: `src/web.ts`, `web/index.html`, `web/vite.config.ts`, `web/tsconfig.json`, `web/src/main.ts`, `web/src/App.svelte`, `scripts/dev.ts`
@@ -141,7 +141,7 @@ test("o front não aparece na documentação OpenAPI", async () => { /* nenhum c
 
 ---
 
-### Tarefa 2: Regras de rota e de erro
+### Task 2: Regras de rota e de erro
 
 **Files:**
 - Create: `web/src/lib/rotas.ts`, `web/src/lib/erros.ts`
@@ -226,7 +226,7 @@ test.each([
 
 ---
 
-### Tarefa 3: Folha, botão de caneta e estilo
+### Task 3: Folha, botão de caneta e estilo
 
 **Files:**
 - Create: `web/src/lib/contorno.ts`, `web/src/componentes/Folha.svelte`, `web/src/componentes/BotaoCaneta.svelte`, `web/src/estilo.css`
@@ -270,7 +270,7 @@ test("o risco da caneta muda a cada semente e nunca tem número inválido", () =
 
 ---
 
-### Tarefa 4: Login, sessão e casca das telas
+### Task 4: Login, sessão e casca das telas
 
 **Files:**
 - Create: `web/src/lib/api.ts`, `web/src/lib/sessao.svelte.ts`, `web/src/lib/navegacao.svelte.ts`, `web/src/componentes/Cabecalho.svelte`, `web/src/telas/Entrar.svelte`, `web/src/telas/EmBreve.svelte`, `web/src/telas/SemConexao.svelte`, `playwright.config.ts`, `tests/e2e/servidor.ts`
@@ -330,7 +330,7 @@ bun --bun playwright install --with-deps chromium-headless-shell
 
 ---
 
-### Tarefa 5: CI e documentação
+### Task 5: CI e documentação
 
 **Files:**
 - Modify: `.github/workflows/ci.yml`, `README.md`, `CLAUDE.md`
