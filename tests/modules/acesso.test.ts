@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
-import { usuarios } from "../../src/db/schema";
+import type { Conexao } from "../../src/db";
+import { sessoes, usuarios } from "../../src/db/schema";
 import { criarCliente, SENHA } from "../helpers/api";
 import { abrirBancoDeTeste } from "../helpers/banco";
 
@@ -101,6 +102,54 @@ test("dois admins se desativando ao mesmo tempo: sempre sobra um ativo", async (
     const ativos = (await banco.db.select().from(usuarios)).filter((u) => u.ativo);
     expect(ativos).toHaveLength(1);
   }
+});
+
+// Custo mínimo, como em `helpers/api.ts`.
+const senhaDoAdmin = "senha-do-admin-1";
+const hashDoAdmin = Bun.password.hash(senhaDoAdmin, { algorithm: "argon2id", memoryCost: 8, timeCost: 1 });
+
+// Faz o papel do admin: grava, deixa o pedido da pessoa chegar no meio e só então confirma.
+async function durante(gravar: (tx: Conexao) => Promise<unknown>, pedir: () => Response | Promise<Response>) {
+  let resposta!: Promise<Response>;
+  await banco.db.transaction(async (tx) => {
+    await gravar(tx);
+    resposta = Promise.resolve(pedir());
+    await Bun.sleep(400);
+  });
+  return resposta;
+}
+
+test("login durante a redefinição da senha não abre sessão com a senha antiga", async () => {
+  await api.entrarComo("solicitante", "ana");
+  const senhaHash = await hashDoAdmin;
+  const res = await durante(async (tx) => {
+    await tx.update(usuarios).set({ senhaHash });
+    await tx.delete(sessoes);
+  }, () => entrar("ana", SENHA));
+  expect(res.status).toBe(401);
+  expect(await banco.db.select().from(sessoes)).toHaveLength(0);
+});
+
+test("login durante a desativação não deixa sessão para depois", async () => {
+  await api.entrarComo("solicitante", "ana");
+  const res = await durante(async (tx) => {
+    await tx.update(usuarios).set({ ativo: false });
+    await tx.delete(sessoes);
+  }, () => entrar("ana", SENHA));
+  expect(res.status).toBe(403);
+  expect(await banco.db.select().from(sessoes)).toHaveLength(0);
+});
+
+test("troca de senha durante a redefinição não sobrescreve a do admin", async () => {
+  const ana = await api.entrarComo("solicitante", "ana");
+  const senhaHash = await hashDoAdmin;
+  const res = await durante(
+    async (tx) => tx.update(usuarios).set({ senhaHash }),
+    () => api.pedir("POST", "/auth/senha", { senhaAtual: SENHA, novaSenha: "nova-senha-1" }, ana),
+  );
+  expect(res.status).toBe(403);
+  expect((await entrar("ana", senhaDoAdmin)).status).toBe(200);
+  expect((await entrar("ana", "nova-senha-1")).status).toBe(401);
 });
 
 test("só admin redefine senhas e desativa contas", async () => {

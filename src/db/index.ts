@@ -10,3 +10,6 @@ export function createDb(url: string, conexoes: Conexoes = {}) {
 }
 
 export type Db = ReturnType<typeof createDb>["db"];
+
+// O banco ou uma transação dele, para funções que servem aos dois.
+export type Conexao = Omit<Db, "$client">;

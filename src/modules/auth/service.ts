@@ -1,5 +1,5 @@
 import { and, eq, gt, inArray, lte, ne, or, sql } from "drizzle-orm";
-import type { Db } from "../../db";
+import type { Conexao, Db } from "../../db";
 import { sessoes, tentativasLogin, usuarios } from "../../db/schema";
 import { camposPublicos, UsuarioNaoEncontradoError } from "../usuarios/service";
 
@@ -57,7 +57,8 @@ const hashDoToken = (token: string) => new Bun.CryptoHasher("sha256").update(tok
 
 type Credenciais = { email: string; senha: string; origem: string };
 
-// Confere a senha e devolve o usuário, ou undefined se o e-mail ou a senha estiverem errados.
+// Confere a senha e devolve o usuário e o hash conferido, ou undefined se o e-mail ou a senha estiverem errados.
+// O cálculo é lento e fica fora de transação: quem gravar algo depois exige que `senhaHash` ainda seja o atual.
 async function conferirSenha(db: Db, { email, senha, origem }: Credenciais) {
   await registrarTentativa(db, email, origem);
 
@@ -69,7 +70,7 @@ async function conferirSenha(db: Db, { email, senha, origem }: Credenciais) {
   if (!encontrado || !senhaCorreta) return undefined;
 
   await esquecerTentativa(db, email, origem);
-  return encontrado.usuario;
+  return encontrado;
 }
 
 // Conta a tentativa antes de conferir a senha, para requisições simultâneas não passarem do limite.
@@ -115,10 +116,21 @@ async function esquecerTentativa(db: Db, email: string, origem: string) {
 }
 
 export async function entrar(db: Db, credenciais: Credenciais) {
-  const usuario = await conferirSenha(db, credenciais);
-  if (!usuario) throw new CredenciaisInvalidasError();
-  if (!usuario.ativo) throw new ContaDesativadaError();
-  return { token: await iniciarSessao(db, usuario.id), usuario };
+  const conferido = await conferirSenha(db, credenciais);
+  if (!conferido) throw new CredenciaisInvalidasError();
+
+  return db.transaction(async (tx) => {
+    // A trava faz a sessão esperar uma redefinição de senha ou desativação em andamento, que encerra as que já existem.
+    // Ela precisa durar até a sessão ser gravada: antes disso, a do admin não a encontraria para encerrar.
+    const [atual] = await tx
+      .select({ usuario: camposPublicos, senhaHash: usuarios.senhaHash })
+      .from(usuarios)
+      .where(eq(usuarios.id, conferido.usuario.id))
+      .for("share");
+    if (atual?.senhaHash !== conferido.senhaHash) throw new CredenciaisInvalidasError();
+    if (!atual.usuario.ativo) throw new ContaDesativadaError();
+    return { token: await iniciarSessao(tx, atual.usuario.id), usuario: atual.usuario };
+  });
 }
 
 // Mantém a sessão do token informado e encerra as demais.
@@ -130,15 +142,21 @@ export async function trocarSenha(
     novaSenha: string;
   },
 ) {
-  const usuario = await conferirSenha(db, { email, origem, senha: senhaAtual });
-  if (!usuario) throw new SenhaAtualIncorretaError();
+  const conferido = await conferirSenha(db, { email, origem, senha: senhaAtual });
+  if (!conferido) throw new SenhaAtualIncorretaError();
+  const { id } = conferido.usuario;
 
   const senhaHash = await Bun.password.hash(novaSenha);
   await db.transaction(async (tx) => {
-    await tx.update(usuarios).set({ senhaHash }).where(eq(usuarios.id, usuario.id));
+    const alterados = await tx
+      .update(usuarios)
+      .set({ senhaHash })
+      .where(and(eq(usuarios.id, id), eq(usuarios.senhaHash, conferido.senhaHash)))
+      .returning({ id: usuarios.id });
+    if (alterados.length === 0) throw new SenhaAtualIncorretaError();
     await tx
       .delete(sessoes)
-      .where(and(eq(sessoes.usuarioId, usuario.id), ne(sessoes.tokenHash, hashDoToken(token))));
+      .where(and(eq(sessoes.usuarioId, id), ne(sessoes.tokenHash, hashDoToken(token))));
   });
 }
 
@@ -180,7 +198,7 @@ export async function definirAtivo(db: Db, adminId: number, id: number, ativo: b
   });
 }
 
-export async function iniciarSessao(db: Db, usuarioId: number) {
+export async function iniciarSessao(db: Conexao, usuarioId: number) {
   await db.delete(sessoes).where(and(eq(sessoes.usuarioId, usuarioId), lte(sessoes.expiraEm, new Date())));
 
   const token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
