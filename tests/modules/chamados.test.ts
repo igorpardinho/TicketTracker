@@ -139,8 +139,10 @@ test("sem login, todas as rotas respondem 401", async () => {
 test.each([
   ["titulo", "  "],
   ["titulo", "x".repeat(201)],
+  ["titulo", "a\u0000b"],
   ["descricao", ""],
   ["descricao", "x".repeat(5001)],
+  ["descricao", "a\u0000b"],
 ])("%s inválido responde 422", async (campo, valor) => {
   const ana = await api.entrarComo("solicitante");
   const res = await api.pedir("POST", "/chamados", { ...impressora, [campo]: valor }, ana);

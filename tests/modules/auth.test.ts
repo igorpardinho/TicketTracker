@@ -157,6 +157,12 @@ test("trocar a senha encerra só as outras sessões da própria pessoa", async (
   expect(await status(deOutraPessoa)).toBe(200);
 });
 
+test("login com caractere NUL no e-mail responde 422", async () => {
+  const res = await entrar("a\u0000b@empresa.com", SENHA);
+  expect(res.status).toBe(422);
+  expect(await res.json()).toEqual({ erro: "Dados inválidos", campos: ["email"] });
+});
+
 test("senha atual errada não troca a senha e conta para o limite", async () => {
   const cookie = await api.entrarComo("solicitante");
   for (let i = 0; i < 5; i++) {

@@ -1,11 +1,12 @@
 import { t } from "elysia";
 import { statusChamado } from "../../db/schema";
+import { textoModel } from "../model";
 
 const statusModel = t.UnionEnum(statusChamado.enumValues);
 
 export const novoChamadoModel = t.Object({
-  titulo: t.String({ pattern: "\\S", maxLength: 200 }),
-  descricao: t.String({ pattern: "\\S", maxLength: 5000 }),
+  titulo: textoModel(200),
+  descricao: textoModel(5000),
 });
 
 export const mudancaDeStatusModel = t.Object({ status: statusModel });

@@ -2,7 +2,8 @@ import { t } from "elysia";
 import { senhaModel } from "../usuarios/model";
 
 export const loginModel = t.Object({
-  email: t.String({ minLength: 1, maxLength: 255 }),
+  // Recusa NUL, que o Postgres não aceita em texto.
+  email: t.String({ pattern: "^[^\\u0000]+$", maxLength: 255 }),
   senha: t.String({ minLength: 1, maxLength: 128 }),
 });
 

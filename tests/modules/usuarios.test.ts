@@ -57,6 +57,7 @@ test("e-mail já cadastrado responde 409", async () => {
 
 test.each([
   ["nome", "  "],
+  ["nome", "a\u0000b"],
   ["email", "nao-e-email"],
   ["perfil", "chefe"],
   ["senha", "1234567"],
