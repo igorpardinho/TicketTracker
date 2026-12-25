@@ -164,8 +164,8 @@ test("sem chave, dois envios iguais abrem dois chamados", async () => {
   expect(await total()).toBe(2);
 });
 
-test("chave que não é UUID responde 422", async () => {
-  const res = await abrir(await api.entrarComo("solicitante"), "abc");
+test.each(["abc", "urn:uuid:7d444840-9dc0-41d1-b245-5ffdce74fad2"])("a chave %p, que não é um UUID, responde 422", async (chave) => {
+  const res = await abrir(await api.entrarComo("solicitante"), chave);
   expect(res.status).toBe(422);
   expect(await res.json()).toEqual({ erro: "Dados inválidos", campos: ["idempotency-key"] });
 });

@@ -9,12 +9,30 @@ const responder = (page: Page) => page.getByRole("button", { name: "Responder" }
 const anotar = (page: Page) => page.getByRole("button", { name: "Anotar" });
 
 const FECHADO = "Este chamado foi fechado e não recebe comentários.";
+const NAO_CONFIRMOU = "O servidor não confirmou o envio. Pode enviar de novo: nada será repetido";
+const FECHOU_ANTES = "O chamado foi fechado. Veja na conversa se a sua mensagem chegou antes";
+const JA_ENVIADO = "O texto anterior já tinha sido enviado. Para enviar também este, envie de novo";
 
 async function abrirComo(page: Page, nome: string, id: number) {
   await comSessao(page, nome);
   await page.goto(`/ficha/${id}`);
   await expect(branca(page).getByText("Descrição do teste")).toBeVisible();
 }
+
+// Grava o comentário, faz o que mais acontecer nesse meio-tempo e perde a confirmação. Devolve a função que religa a rede.
+async function perderConfirmacao(page: Page, texto: string, enquantoIsso = async () => {}) {
+  await page.route("**/comentarios", async (rota) => {
+    if (rota.request().method() !== "POST") return rota.fallback();
+    await rota.fetch();
+    await enquantoIsso();
+    await rota.abort();
+  });
+  await resposta(page).fill(texto);
+  await responder(page).click();
+  return () => page.unroute("**/comentarios");
+}
+
+const fechar = (id: number) => chamarComo("renata", "patch", `/chamados/${id}/status`, { status: "fechado" });
 
 // Grava o comentário, mas segura a resposta até o teste liberar. Com `status`, ela chega como falha.
 async function segurarEnvio(page: Page, status?: number) {
@@ -108,7 +126,7 @@ test("se o servidor falhar, mostra o erro e mantém o texto", async ({ page }) =
   await expect(resposta(page)).toHaveValue("Não perca isto.");
 });
 
-test("se a confirmação se perder, mostra a conversa atual e pede para conferir", async ({ page }) => {
+test("se a confirmação se perder, mostra a conversa atual, e enviar de novo não repete", async ({ page }) => {
   await abrirComo(page, "caio", await abrirChamado("Confirmação perdida"));
   await page.route("**/comentarios", async (rota) => {
     if (rota.request().method() !== "POST") return rota.fallback();
@@ -117,9 +135,81 @@ test("se a confirmação se perder, mostra a conversa atual e pede para conferir
   });
   await resposta(page).fill("Chegou?");
   await responder(page).click();
-  await expect(page.getByRole("alert")).toContainText("Confira se ela já aparece na conversa antes de enviar de novo");
+  await expect(page.getByRole("alert")).toHaveText(NAO_CONFIRMOU);
   await expect(resposta(page)).toHaveValue("Chegou?");
   await expect(branca(page).getByRole("listitem")).toContainText(["Chegou?"]);
+  await page.unroute("**/comentarios");
+  await responder(page).click();
+  await expect(resposta(page)).toHaveValue("");
+  await expect(branca(page).getByRole("listitem")).toHaveCount(1);
+});
+
+test("resposta mudada depois de uma confirmação perdida: avisa, mantém o texto, e enviar outra vez grava", async ({ page }) => {
+  await abrirComo(page, "caio", await abrirChamado("Mudou a resposta"));
+  const religar = await perderConfirmacao(page, "Primeira");
+  await expect(page.getByRole("alert")).toHaveText(NAO_CONFIRMOU);
+  await religar();
+  await resposta(page).fill("Segunda");
+  await responder(page).click();
+  await expect(page.getByRole("alert")).toHaveText(JA_ENVIADO);
+  await expect(resposta(page)).toHaveValue("Segunda");
+  await expect(branca(page).getByRole("listitem")).toHaveCount(1);
+  await responder(page).click();
+  await expect(resposta(page)).toHaveValue("");
+  await expect(branca(page).getByRole("listitem")).toContainText(["Primeira", "Segunda"]);
+});
+
+test("se o chamado fechar enquanto a confirmação se perde, o aviso manda ver a conversa", async ({ page }) => {
+  const id = await abrirChamado("Fechou sem confirmar", "resolvido");
+  await abrirComo(page, "caio", id);
+  await perderConfirmacao(page, "Chegou?", async () => void (await fechar(id)));
+  await expect(page.getByRole("alert")).toHaveText(FECHOU_ANTES);
+  await expect(responder(page)).toHaveCount(0);
+  await expect(branca(page).getByRole("listitem")).toContainText(["Chegou?"]);
+});
+
+test("se o chamado fechar antes do reenvio com outro texto, o aviso manda ver a conversa", async ({ page }) => {
+  const id = await abrirChamado("Fechou antes do reenvio", "resolvido");
+  await abrirComo(page, "caio", id);
+  const religar = await perderConfirmacao(page, "Primeira");
+  await expect(page.getByRole("alert")).toHaveText(NAO_CONFIRMOU);
+  await religar();
+  await resposta(page).fill("Segunda");
+  await fechar(id);
+  await responder(page).click();
+  await expect(page.getByRole("alert")).toHaveText(FECHOU_ANTES);
+  await expect(resposta(page)).toHaveValue("Segunda");
+});
+
+test("a resposta reenviada fica no lugar dela na conversa", async ({ page }) => {
+  const id = await abrirChamado("Ordem no reenvio");
+  await abrirComo(page, "caio", id);
+  const religar = await perderConfirmacao(page, "Do Caio", async () => {
+    await chamarComo("ana", "post", `/chamados/${id}/comentarios`, { texto: "Da Ana" });
+  });
+  await expect(branca(page).getByRole("listitem")).toContainText(["Do Caio", "Da Ana"]);
+  await religar();
+  // Sem novas consultas, só vale o que a resposta do envio fez na tela.
+  await page.route("**/comentarios", (rota) => (rota.request().method() === "GET" ? rota.abort() : rota.fallback()));
+  await responder(page).click();
+  await expect(resposta(page)).toHaveValue("");
+  await expect(branca(page).getByRole("listitem")).toContainText(["Do Caio", "Da Ana"]);
+});
+
+test("sessão vencida no reenvio: a mesma pessoa volta e a resposta não se repete", async ({ page, context }) => {
+  await abrirComo(page, "caio", await abrirChamado("Sessão vencida no reenvio da resposta"));
+  const religar = await perderConfirmacao(page, "Uma vez só");
+  await expect(page.getByRole("alert")).toHaveText(NAO_CONFIRMOU);
+  await religar();
+  await context.clearCookies();
+  await responder(page).click();
+  await expect(titulo(page, "Entrar")).toBeVisible();
+  await preencher(page, "caio");
+  await botaoEntrar(page).click();
+  await expect(resposta(page)).toHaveValue("Uma vez só");
+  await responder(page).click();
+  await expect(resposta(page)).toHaveValue("");
+  await expect(branca(page).getByRole("listitem")).toHaveCount(1);
 });
 
 test("uma consulta que começou antes do envio não apaga a resposta", async ({ page }) => {
@@ -302,19 +392,17 @@ test("sem confirmação, só dá para reenviar com a conversa já atualizada", a
   await expect(responder(page)).toHaveAttribute("aria-disabled", "true");
   await expect(page.getByRole("alert")).toHaveCount(0);
   liberar();
-  await expect(page.getByRole("alert")).toContainText("Confira se ela já aparece na conversa antes de enviar de novo");
+  await expect(page.getByRole("alert")).toHaveText(NAO_CONFIRMOU);
   await expect(branca(page).getByRole("listitem")).toContainText(["Chegou?"]);
   await expect(responder(page)).toHaveAttribute("aria-disabled", "false");
 });
 
-test("se nem a conversa puder ser atualizada, o aviso não manda conferir nela", async ({ page }) => {
+test("se nem a conversa puder ser atualizada, o aviso é o mesmo", async ({ page }) => {
   await abrirComo(page, "caio", await abrirChamado("Rede caiu"));
   await page.route("**/comentarios", (rota) => rota.abort());
   await resposta(page).fill("Chegou?");
   await responder(page).click();
-  await expect(page.getByRole("alert")).toHaveText(
-    "O servidor não confirmou o envio, e a conversa não pôde ser atualizada. Espere a conexão voltar para ver se a mensagem chegou",
-  );
+  await expect(page.getByRole("alert")).toHaveText(NAO_CONFIRMOU);
   await expect(resposta(page)).toHaveValue("Chegou?");
 });
 

@@ -7,8 +7,8 @@ const botao = (page: Page) => page.getByRole("button", { name: "Abrir chamado" }
 const canhoto = (page: Page, nome: string) =>
   page.getByRole("list", { name: "Meus chamados" }).getByRole("link", { name: nome });
 
-const NAO_CONFIRMOU =
-  "O servidor não confirmou o envio. Veja em Meus chamados se ele chegou antes de enviar de novo";
+const NAO_CONFIRMOU = "O servidor não confirmou o envio. Pode enviar de novo: nada será repetido";
+const JA_ENVIADO = "O texto anterior já tinha sido enviado. Para enviar também este, envie de novo";
 
 test.beforeEach(({ page }) => comSessao(page, "ana"));
 
@@ -123,28 +123,71 @@ test("se o servidor falhar, mantém os textos, e enviar de novo funciona", async
   await expect(canhoto(page, "Falha do servidor")).toBeFocused();
 });
 
-test("se a confirmação se perder, reconhece o chamado que foi gravado", async ({ page }) => {
-  const lista = page.waitForResponse("**/chamados");
+// A API grava, e só a resposta do envio se perde. Devolve a função que religa a rede.
+async function perderConfirmacao(page: Page, nome: string) {
   await page.goto("/abrir");
-  await (await lista).finished();
   await page.route("**/chamados", async (rota) => {
     if (rota.request().method() !== "POST") return rota.fallback();
     await rota.fetch();
     await rota.abort();
   });
-  await escrever(page, "Confirmação perdida ao abrir");
+  await escrever(page, nome);
+  await botao(page).click();
+  await expect(page.getByRole("alert")).toHaveText(NAO_CONFIRMOU);
+  return () => page.unroute("**/chamados");
+}
+
+test("se a confirmação se perder, enviar de novo leva ao chamado que foi gravado", async ({ page }) => {
+  const religar = await perderConfirmacao(page, "Confirmação perdida ao abrir");
+  await expect(problema(page)).toHaveValue("Confirmação perdida ao abrir");
+  await religar();
   await botao(page).click();
   await expect(canhoto(page, "Confirmação perdida ao abrir")).toBeFocused();
   expect(await gravados(page, "Confirmação perdida ao abrir")).toHaveLength(1);
 });
 
-test("sem rede, pede para conferir antes de enviar de novo", async ({ page }) => {
+test("texto mudado depois de uma confirmação perdida: avisa, mantém o texto, e enviar outra vez grava", async ({ page }) => {
+  const religar = await perderConfirmacao(page, "Texto anterior");
+  await religar();
+  await problema(page).fill("Texto novo");
+  await botao(page).click();
+  await expect(page.getByRole("alert")).toHaveText(JA_ENVIADO);
+  await expect(problema(page)).toHaveValue("Texto novo");
+  expect(await gravados(page, "Texto novo")).toHaveLength(0);
+  await botao(page).click();
+  await expect(canhoto(page, "Texto novo")).toBeFocused();
+  expect(await gravados(page, "Texto anterior")).toHaveLength(1);
+  expect(await gravados(page, "Texto novo")).toHaveLength(1);
+});
+
+test("sessão vencida no reenvio: a mesma pessoa volta e nada se repete", async ({ page, context }) => {
+  const religar = await perderConfirmacao(page, "Sessão vencida no reenvio");
+  await religar();
+  await context.clearCookies();
+  await botao(page).click();
+  await expect(titulo(page, "Entrar")).toBeVisible();
+  await preencher(page, "ana");
+  await botaoEntrar(page).click();
+  await expect(problema(page)).toHaveValue("Sessão vencida no reenvio");
+  await botao(page).click();
+  await expect(canhoto(page, "Sessão vencida no reenvio")).toBeFocused();
+  expect(await gravados(page, "Sessão vencida no reenvio")).toHaveLength(1);
+});
+
+test("sem rede, mantém os textos, e cada nova tentativa usa a mesma chave", async ({ page }) => {
+  const chaves: (string | undefined)[] = [];
+  page.on("request", (pedido) => pedido.method() === "POST" && chaves.push(pedido.headers()["idempotency-key"]));
   await page.goto("/abrir");
   await page.route("**/chamados", (rota) => rota.abort());
   await escrever(page, "Sem rede ao abrir");
   await botao(page).click();
   await expect(page.getByRole("alert")).toHaveText(NAO_CONFIRMOU);
   await expect(problema(page)).toHaveValue("Sem rede ao abrir");
+  await botao(page).click();
+  await expect.poll(() => chaves.length).toBe(2);
+  await expect(page.getByRole("alert")).toHaveText(NAO_CONFIRMOU);
+  expect(chaves[0]).toBeTruthy();
+  expect(chaves[1]).toBe(chaves[0]);
 });
 
 test("abre mesmo que a lista ainda não tenha chegado", async ({ page }) => {
@@ -233,61 +276,6 @@ test("nada na tela fala de via interna ou de equipe", async ({ page }) => {
 });
 
 const avisoDeAberto = (page: Page) => page.getByRole("status").filter({ hasText: /Chamado nº \d{4,} aberto\./ });
-
-// Envia, a API grava, e a rede cai antes da confirmação e da conferência. Devolve a função que religa a rede.
-async function perderConfirmacaoEConferencia(page: Page, nome: string) {
-  const lista = page.waitForResponse("**/chamados");
-  await page.goto("/abrir");
-  await (await lista).finished();
-  await page.route("**/chamados", async (rota) => {
-    if (rota.request().method() === "POST") await rota.fetch();
-    await rota.abort();
-  });
-  await escrever(page, nome);
-  await botao(page).click();
-  await expect(page.getByRole("alert")).toHaveText(NAO_CONFIRMOU);
-  return () => page.unroute("**/chamados");
-}
-
-test("se a conferência também falhar, enviar de novo não abre outro igual", async ({ page }) => {
-  const religar = await perderConfirmacaoEConferencia(page, "Conferência falhou");
-  await religar();
-  await botao(page).click();
-  await expect(canhoto(page, "Conferência falhou")).toBeFocused();
-  expect(await gravados(page, "Conferência falhou")).toHaveLength(1);
-});
-
-test("ainda sem rede, enviar de novo só repete o aviso", async ({ page }) => {
-  await perderConfirmacaoEConferencia(page, "Ainda sem rede");
-  const envios = contarEnvios(page);
-  await botao(page).click();
-  await expect(botao(page)).toHaveAttribute("aria-disabled", "false");
-  await expect(page.getByRole("alert")).toHaveText(NAO_CONFIRMOU);
-  await expect(problema(page)).toHaveValue("Ainda sem rede");
-  expect(envios).toEqual([]);
-});
-
-test("quando a lista volta com o chamado, a tela avisa e limpa o formulário", async ({ page }) => {
-  await page.clock.install();
-  const religar = await perderConfirmacaoEConferencia(page, "Reconhecido depois");
-  await religar();
-  await page.clock.runFor(15_000);
-  await expect(avisoDeAberto(page)).toBeVisible();
-  await expect(page.getByRole("alert")).toHaveCount(0);
-  await expect(problema(page)).toHaveValue("");
-  await avisoDeAberto(page).getByRole("link", { name: "Ver em Meus chamados" }).click();
-  await expect(canhoto(page, "Reconhecido depois")).toBeVisible();
-});
-
-test("o aviso não apaga o que a pessoa já mudou no texto", async ({ page }) => {
-  await page.clock.install();
-  const religar = await perderConfirmacaoEConferencia(page, "Mudou o texto");
-  await problema(page).fill("Mudou o texto, de novo");
-  await religar();
-  await page.clock.runFor(15_000);
-  await expect(avisoDeAberto(page)).toBeVisible();
-  await expect(problema(page)).toHaveValue("Mudou o texto, de novo");
-});
 
 test("quem sai e volta durante o envio vê que o chamado foi aberto", async ({ page }) => {
   await page.goto("/abrir");

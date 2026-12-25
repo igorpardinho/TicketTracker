@@ -53,6 +53,7 @@ Apagar o texto todo recomeça com outra chave. Isso muda o que a pessoa vê:
 | A confirmação se perde | Procura o chamado na lista ou pede para conferir | "O servidor não confirmou o envio. Pode enviar de novo: nada será repetido" |
 | Reenvia o mesmo texto | Confere a lista antes | Recebe o registro original e segue como em um envio comum |
 | Muda o texto e reenvia, mas o primeiro tinha chegado | Avisa que o chamado foi aberto, se achar na lista | Avisa que o texto anterior já foi enviado e mantém o novo no campo; enviar outra vez cria outro registro |
+| O chamado fecha antes do reenvio de uma resposta | O texto fica no campo, sem botão | O mesmo, com "O chamado foi fechado. Veja na conversa se a sua mensagem chegou antes" |
 
 Sai a comparação de textos (`acharRecemAberto`) e, com ela, o aviso automático que aparecia quando a lista voltava.
 

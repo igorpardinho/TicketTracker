@@ -7,4 +7,6 @@ export const idModel = t.Object({ id: t.Integer({ minimum: 1, maximum: 2_147_483
 export const textoModel = (maxLength: number) => t.String({ pattern: "^\\s*[^\\s\\u0000][^\\u0000]*$", maxLength });
 
 // Cabeçalho das criações que a pessoa pode reenviar sem saber se a primeira chegou.
-export const cabecalhoDeEnvio = t.Object({ "idempotency-key": t.Optional(t.String({ format: "uuid" })) });
+// O formato "uuid" do Elysia também aceita "urn:uuid:...", que o Postgres recusa.
+const UUID = "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$";
+export const cabecalhoDeEnvio = t.Object({ "idempotency-key": t.Optional(t.String({ pattern: UUID })) });

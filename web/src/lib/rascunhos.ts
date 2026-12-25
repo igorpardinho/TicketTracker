@@ -1,5 +1,6 @@
 import { SvelteMap } from "svelte/reactivity";
 import type { Pedido } from "./abertura";
+import { novaChave } from "./envio";
 
 export type Via = "branca" | "amarela";
 
@@ -8,6 +9,8 @@ type Rascunho<T> = {
   // O envio continua mesmo que a pessoa saia da tela; ao voltar, ela o encontra aqui.
   enviando: boolean;
   erro: string | null;
+  // Vai em cada tentativa, até a API confirmar: por ela, a API reconhece o que já gravou.
+  chave: string | null;
 };
 
 // O que ainda não foi enviado. A chave leva o dono: sobrevive à sessão vencida, mas outra pessoa não o vê.
@@ -17,7 +20,7 @@ export class Rascunhos<T> {
   #emBranco: (conteudo: T) => boolean;
 
   constructor(vazio: T, emBranco: (conteudo: T) => boolean) {
-    this.#vazio = { conteudo: vazio, enviando: false, erro: null };
+    this.#vazio = { conteudo: vazio, enviando: false, erro: null, chave: null };
     this.#emBranco = emBranco;
   }
 
@@ -30,8 +33,18 @@ export class Rascunhos<T> {
     else this.#todos.set(chave, { ...this.ler(chave), conteudo });
   }
 
+  // Devolve a chave de idempotência do envio.
   comecarEnvio(chave: string) {
-    this.#todos.set(chave, { conteudo: this.ler(chave).conteudo, enviando: true, erro: null });
+    const { conteudo, chave: anterior } = this.ler(chave);
+    const chaveDeEnvio = anterior ?? novaChave();
+    this.#todos.set(chave, { conteudo, enviando: true, erro: null, chave: chaveDeEnvio });
+    return chaveDeEnvio;
+  }
+
+  // O texto anterior já chegou: o próximo envio deste rascunho é outro.
+  trocarChave(chave: string) {
+    const rascunho = this.#todos.get(chave);
+    if (rascunho) this.#todos.set(chave, { ...rascunho, chave: null });
   }
 
   // Nos dois finais de um envio, se ele não está mais aqui, a pessoa saiu da conta no meio dele.
