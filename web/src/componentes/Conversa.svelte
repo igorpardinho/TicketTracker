@@ -2,7 +2,8 @@
   import type { Comentario } from "../lib/fila";
   import { dataHora } from "../lib/formato";
 
-  let { comentarios, vazia }: { comentarios: Comentario[]; vazia: string } = $props();
+  // `novo` é o comentário que a pessoa acabou de escrever aqui.
+  let { comentarios, vazia, novo }: { comentarios: Comentario[]; vazia: string; novo?: number } = $props();
 </script>
 
 {#if comentarios.length > 0}
@@ -13,7 +14,7 @@
           <b>{autor.nome}{interno ? ", só para a equipe" : ""}</b>
           <time datetime={dataCriacao}>{dataHora(dataCriacao)}</time>
         </div>
-        <p>{texto}</p>
+        <p class={{ novo: id === novo }}>{texto}</p>
       </li>
     {/each}
   </ul>
@@ -54,6 +55,19 @@
     color: var(--carbono);
     overflow-wrap: anywhere;
     white-space: pre-wrap;
+  }
+
+  .novo {
+    animation: escrever 0.5s cubic-bezier(0.3, 0.6, 0.3, 1);
+  }
+
+  @keyframes escrever {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
   }
 
   .interno div {

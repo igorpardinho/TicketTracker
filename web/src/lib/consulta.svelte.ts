@@ -15,6 +15,8 @@ export class Consulta<T> {
   #buscar: () => Promise<Resultado<T>>;
   #ativa = false;
   #emCurso: Promise<void> | null = null;
+  // Muda a cada consulta, para uma antiga não desfazer a mais nova.
+  #vez = 0;
   #pararSeNaoExiste: boolean;
 
   constructor(chave: string, buscar: () => Promise<Resultado<T>>, { pararSeNaoExiste = false } = {}) {
@@ -45,14 +47,34 @@ export class Consulta<T> {
 
   // Com uma consulta em curso, espera por ela em vez de fazer outra.
   atualizar() {
-    this.#emCurso ??= this.#consultar().finally(() => (this.#emCurso = null));
+    if (!this.#emCurso) {
+      const consulta = this.#consultar().finally(() => {
+        if (this.#emCurso === consulta) this.#emCurso = null;
+      });
+      this.#emCurso = consulta;
+    }
     return this.#emCurso;
   }
 
+  // Consulta de novo mesmo com outra em curso, que pode ser anterior ao que acabou de mudar.
+  refazer() {
+    this.#emCurso = null;
+    return this.atualizar();
+  }
+
+  // Aplica o que a API acabou de confirmar, sem esperar a próxima consulta.
+  mudar(aplicar: (dados: T) => T) {
+    if (this.dados === undefined) return;
+    this.dados = aplicar(this.dados);
+    memoria.guardar(this.#chave, { dados: this.dados, em: this.atualizadaEm });
+    if (this.#ativa) this.refazer();
+  }
+
   async #consultar() {
+    const vez = ++this.#vez;
     const { dados, falha } = await this.#buscar();
     // A tela já fechou, e a sessão pode até ser de outra pessoa.
-    if (!this.#ativa) return;
+    if (!this.#ativa || vez !== this.#vez) return;
     if (falha?.status === 401) return sessao.venceu();
     this.falha = falha;
     if (falha) return;

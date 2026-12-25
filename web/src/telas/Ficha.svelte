@@ -3,12 +3,14 @@
   import Carimbo from "../componentes/Carimbo.svelte";
   import Conversa from "../componentes/Conversa.svelte";
   import Folha from "../componentes/Folha.svelte";
+  import Resposta from "../componentes/Resposta.svelte";
   import { api, pedir } from "../lib/api";
   import { Consulta } from "../lib/consulta.svelte";
   import { conversaPublica } from "../lib/fila";
   import { dataHora, numero } from "../lib/formato";
   import { seguirVolta } from "../lib/navegacao.svelte";
   import { telaInicial, type Usuario } from "../lib/rotas";
+  import { sessao } from "../lib/sessao.svelte";
 
   let { id, usuario }: { id: number; usuario: Usuario } = $props();
 
@@ -25,9 +27,30 @@
   const consulta = new Consulta(`ficha/${id}`, buscar, { pararSeNaoExiste: true });
   $effect(() => consulta.iniciar());
 
+  let novo = $state<number>();
+
+  async function comentar(texto: string, interno: boolean) {
+    const { dados: comentario, falha } = await pedir(api.chamados({ id }).comentarios.post({ texto, interno }));
+    if (comentario) {
+      novo = comentario.id;
+      consulta.mudar(({ chamado, comentarios }) => ({
+        chamado,
+        // Uma consulta pode ter trazido o comentário antes desta resposta.
+        comentarios: [...comentarios.filter((c) => c.id !== comentario.id), comentario],
+      }));
+    } else if (falha.status === 401) {
+      sessao.venceu();
+    } else {
+      // O chamado pode ter mudado, ou o comentário ter sido gravado sem a confirmação chegar.
+      consulta.refazer();
+    }
+    return falha;
+  }
+
   const daEquipe = $derived(usuario.perfil !== "solicitante");
   const inexistente = $derived(consulta.falha?.status === 404);
   const dados = $derived(inexistente ? undefined : consulta.dados);
+  const fechado = $derived(dados?.chamado.status === "fechado");
 </script>
 
 <div class={["bloco", { duas: daEquipe && !inexistente }]}>
@@ -48,7 +71,17 @@
       {/if}
       {#if dados}
         {@render campos(dados.chamado)}
-        <Conversa comentarios={conversaPublica(dados.comentarios)} vazia="Nenhuma resposta ainda." />
+        <Conversa comentarios={conversaPublica(dados.comentarios)} vazia="Nenhuma resposta ainda." {novo} />
+        {#if fechado}<p class="aviso">Este chamado foi fechado e não recebe comentários.</p>{/if}
+        <Resposta
+          chamadoId={id}
+          usuarioId={usuario.id}
+          via="branca"
+          rotulo={daEquipe ? `Resposta para ${dados.chamado.usuario.nome}` : "Sua resposta"}
+          textoDoBotao="Responder"
+          {fechado}
+          aoEnviar={(texto) => comentar(texto, false)}
+        />
       {/if}
     </Folha>
   </section>
@@ -58,7 +91,16 @@
       <Folha cor="amarela" semente={id + 1}>
         <h2>Via interna</h2>
         <p>A conversa inteira, com o que só a equipe lê.</p>
-        <Conversa comentarios={dados.comentarios} vazia="Nada escrito ainda." />
+        <Conversa comentarios={dados.comentarios} vazia="Nada escrito ainda." {novo} />
+        <Resposta
+          chamadoId={id}
+          usuarioId={usuario.id}
+          via="amarela"
+          rotulo="Anotação para a equipe"
+          textoDoBotao="Anotar"
+          {fechado}
+          aoEnviar={(texto) => comentar(texto, true)}
+        />
       </Folha>
     </section>
   {/if}
@@ -135,6 +177,11 @@
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.04em;
     white-space: nowrap;
+  }
+
+  .aviso {
+    margin: 18px 0 0;
+    font-weight: 600;
   }
 
   h2 + p {
