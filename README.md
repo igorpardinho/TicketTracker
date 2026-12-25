@@ -1,10 +1,10 @@
 # TicketTracker
 Sistema de Gestão de Chamados (Help Desk)
 
-API em [Bun](https://bun.sh) + [Elysia](https://elysiajs.com), com PostgreSQL e [Drizzle](https://orm.drizzle.team).
+API em [Bun](https://bun.sh) + [Elysia](https://elysiajs.com), com PostgreSQL e [Drizzle](https://orm.drizzle.team), e front em [Svelte](https://svelte.dev).
 
 ## Como rodar
-Requisitos: Bun 1.5+ e Docker.
+Requisitos: Bun 1.5+, Docker e Node 24 (só para checar os tipos dos arquivos Svelte).
 
 ```bash
 bun install
@@ -15,21 +15,28 @@ bun run admin:criar        # cria o primeiro admin
 bun run dev
 ```
 
-A API sobe em http://localhost:3000, com a documentação em `/openapi`.
+O front abre em http://localhost:5173. A API sobe em http://localhost:3000, com a documentação em `/openapi`.
+
+Em produção, a própria API serve o front, em um endereço só: rode `bun run build` e depois `bun run start`.
 
 ### No GitHub Codespaces
-Em **Code → Codespaces**, crie um codespace. Ele instala o Bun, gera o `.env` com uma senha aleatória, sobe o banco e aplica as migrations. Depois, rode `bun run admin:criar` e `bun run dev`.
+Em **Code → Codespaces**, crie um codespace. Ele instala o Bun, o Node e o navegador dos testes, gera o `.env` com uma senha aleatória, sobe o banco e aplica as migrations. Depois, rode `bun run admin:criar` e `bun run dev`.
 
 ## Comandos
 | Comando | O que faz |
 |---|---|
-| `bun run dev` | Sobe a API e reinicia a cada alteração |
-| `bun run start` | Sobe a API |
+| `bun run dev` | Sobe a API e o front, atualizados a cada alteração |
+| `bun run dev:api` | Sobe só a API |
+| `bun run build` | Compila o front em `web/dist` |
+| `bun run start` | Sobe a API, com o front se ele estiver compilado |
 | `bun run test` | Roda os testes (exige o banco no ar; recria os bancos `ticket_tracker_test_*`) |
+| `bun run test:telas` | Compila o front e testa as telas no navegador (exige o banco no ar) |
 | `bun run typecheck` | Verifica os tipos |
 | `bun run db:generate` | Gera uma migration a partir de `src/db/schema.ts` |
 | `bun run db:migrate` | Aplica as migrations |
 | `bun run admin:criar` | Cria um admin pelo terminal |
+
+Na primeira vez, instale o navegador dos testes de tela: `bunx --bun playwright install --with-deps chromium-headless-shell`.
 
 ## Endpoints
 | Rota | Quem acessa |

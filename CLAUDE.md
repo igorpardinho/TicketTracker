@@ -1,12 +1,14 @@
 # TicketTracker
 
-API de gestão de chamados (help desk): Bun, Elysia, Drizzle ORM e PostgreSQL. Instalação no `README.md`.
+Gestão de chamados (help desk): API em Bun, Elysia, Drizzle ORM e PostgreSQL; front em Svelte e Vite. Instalação no `README.md`.
 
 ## Comandos
 - `docker compose up -d --wait`: sobe o banco, exigido pelos testes
-- `bun run dev`: sobe a API
+- `bun run dev`: sobe a API (3000) e o front (5173); `bun run dev:api` sobe só a API
+- `bun run build`: compila o front em `web/dist`, que a API serve
 - `bun test tests/env.test.ts`: roda um arquivo; `--watch` repete a cada alteração
 - `bun run test` e `bun run typecheck`: os dois precisam passar antes de cada commit
+- `bun run test:telas`: testa as telas no navegador; precisa passar antes de cada commit que mexa em `web/` ou nas rotas que ela usa
 - `bun run db:generate --name <descricao>` e `bun run db:migrate`: gera e aplica migrations
 
 ## TDD (obrigatório)
@@ -27,12 +29,14 @@ Nenhum comportamento novo ou correção de bug entra sem um teste que falhou ant
 - Use `abrirBancoDeTeste("<nome>")` (`tests/helpers/banco.ts`) para o banco, com um nome único por arquivo, pois os arquivos rodam em paralelo, e `criarCliente(db)` (`tests/helpers/api.ts`) para requisições e login.
 - Não rode a mesma suíte duas vezes ao mesmo tempo: as execuções recriam os mesmos bancos.
 - `entrarComo(perfil)` abre a sessão sem calcular hash de senha. Evite Argon2 em testes que não tratam de senha.
+- Front: regras em arquivos `.ts` sem DOM (`web/src/lib/`), testadas com `bun test` em `tests/web/`; fluxos em `tests/e2e/*.e2e.ts`, contra a API real. Localize elementos por papel e rótulo. Ajuste fino de aparência dispensa teste prévio.
 - Em cada rota, cubra o caso de sucesso, entrada inválida e cada regra de negócio que possa rejeitar a operação.
 
 ## Arquitetura
 Estrutura atual:
 - `src/index.ts`: ponto de entrada; o único que lê `process.env` em `src/` e abre porta
-- `src/app.ts`: `createApp({ db, cookieSeguro })` monta a API, sem efeitos colaterais
+- `src/app.ts`: `createApp({ db, cookieSeguro, web? })` monta a API, sem efeitos colaterais; `web` é a pasta do front compilado
+- `src/web.ts`: serve o front compilado
 - `src/env.ts`: valida as variáveis de ambiente
 - `src/erros.ts`: converte erros de domínio em status HTTP; registre aqui cada erro novo
 - `src/modules/auth/`: login, sessões e `plugin.ts`, que protege as rotas
@@ -40,7 +44,8 @@ Estrutura atual:
 - `src/modules/model.ts`: schemas comuns aos módulos
 - `src/modules/chamados/`: abertura, consulta e mudança de status; as transições ficam em `ORIGENS`, no `service.ts`
 - `src/modules/comentarios/`: conversa do chamado
-- `scripts/`: tarefas de terminal, como criar o primeiro admin
+- `scripts/`: tarefas de terminal, como criar o primeiro admin e subir o ambiente de desenvolvimento
+- `web/src/lib/`: rotas, sessão, chamadas à API e desenho das bordas; `componentes/`: peças visuais; `telas/`: uma por endereço
 - `src/db/schema.ts`: tabelas e enums; `src/db/index.ts`: `createDb(url)`
 - `drizzle/`: migrations geradas
 
@@ -53,6 +58,8 @@ Regras:
 - Dependências seguem `routes → service → db`, nunca o inverso.
 - Passe dependências por parâmetro, como em `createApp({ db })` e `chamadosRoutes(db)`. Não crie conexões globais nem ao importar um módulo.
 - Um módulo usa outro por `service.ts`, `model.ts` ou `auth/plugin.ts`, nunca por `routes.ts`.
+- O front importa de `src/` só tipos (`import type`) e chama a API por `pedir(api...)`, em `web/src/lib/api.ts`.
+- Endereço novo no front entra em `web/src/lib/rotas.ts` e em `src/web.ts`, e não pode repetir um da API.
 - Não crie camada de repository, interfaces com uma só implementação nem abstrações para uso futuro.
 
 ## Patterns
@@ -64,6 +71,12 @@ Regras:
 - **Nomes:** domínio em português (`chamados`, `usuarioId`), termos técnicos em inglês (`service`, `createDb`). Colunas em `snake_case`.
 - **Migrations:** altere `schema.ts` e gere. Nunca edite uma migration já commitada; crie outra.
 - **Drizzle:** fique na versão 0.45.x até a 1.0 ser estável.
+
+## Visual do front
+O conceito é a ordem de serviço em vias de papel carbono; design em `docs/superpowers/specs/2026-12-25-front-design.md`.
+- Todo movimento nasce de uma ação da pessoa e some com `prefers-reduced-motion`.
+- Todo gesto tem um botão equivalente, com foco visível.
+- Cores só pelas variáveis de `web/src/estilo.css`; letra só Archivo, servida pelo projeto.
 
 ## Segurança
 - Segredos só no `.env`. Ao criar uma variável, atualize `src/env.ts` e `.env.example`.
