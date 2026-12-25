@@ -22,7 +22,9 @@ const bancos = criarBancos({ url: url.href, prefixo: "ticket_tracker_demo_" });
 await montarModelo({ controle, bancos, versao: `local_${Date.now()}` });
 
 const segredoAleatorio = () => crypto.randomUUID() + crypto.randomUUID();
-const web = (await Bun.file("web/dist/index.html").exists()) ? "web/dist" : undefined;
+// Existe depois de `bun run build:demonstracao`.
+const TELAS = "web/dist-demonstracao";
+const web = (await Bun.file(`${TELAS}/index.html`).exists()) ? TELAS : undefined;
 const { app, visitas } = createDemonstracao({
   controle,
   bancos,

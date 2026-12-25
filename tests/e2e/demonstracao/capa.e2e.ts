@@ -46,9 +46,10 @@ test("abre como Ana e atende como Caio, na mesma visita", async ({ page }) => {
 
 test("durante a espera, trava os três botões e explica a demora", async ({ page }) => {
   let pedidos = 0;
+  const { promise: espera, resolve: soltar } = Promise.withResolvers<void>();
   await page.route(ENTRAR, async (rota) => {
     pedidos += 1;
-    await new Promise((pronto) => setTimeout(pronto, 3_500));
+    await espera;
     await rota.continue();
   });
   await page.goto("/entrar");
@@ -57,7 +58,8 @@ test("durante a espera, trava os três botões e explica a demora", async ({ pag
   await expect(perfil(page, "Caio, atendente")).toBeDisabled();
   // O clique do Playwright esperaria o botão ser liberado.
   await perfil(page, "Caio, atendente").dispatchEvent("click");
-  await expect(page.getByText("O primeiro acesso demora um pouco mais")).toBeVisible({ timeout: 3_400 });
+  await expect(page.getByText("O primeiro acesso demora um pouco mais")).toBeVisible({ timeout: 6_000 });
+  soltar();
   await expect(titulo(page, "Meus chamados")).toBeVisible();
   expect(pedidos).toBe(1);
 });

@@ -51,7 +51,7 @@ Sem ela, a `main` só roda os testes. Comece por `dev`.
 Precisa do comando `vercel` e de um banco vazio.
 
 ```sh
-bun run build && bun scripts/empacotar.ts
+bun run build:demonstracao && bun scripts/empacotar.ts
 DATABASE_URL=<banco vazio> bun scripts/preparar-publicacao.ts ensaio
 DATABASE_URL=<o mesmo> DEMONSTRACAO_SEGREDO=<32 caracteres> CRON_SECRET=<32 caracteres> bun scripts/servir-publicacao.ts
 bun scripts/conferir-publicacao.ts http://localhost:3000
