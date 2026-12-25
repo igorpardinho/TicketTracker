@@ -7,7 +7,7 @@ let banco: Awaited<ReturnType<typeof abrirBancoDeTeste>>;
 let api: ReturnType<typeof criarCliente>;
 
 beforeAll(async () => {
-  banco = await abrirBancoDeTeste();
+  banco = await abrirBancoDeTeste("auth");
   api = criarCliente(banco.db);
 });
 afterAll(() => banco?.fechar());
@@ -27,6 +27,13 @@ test("login devolve o usuário sem a senha e um cookie protegido", async () => {
   expect(cookie).toContain("HttpOnly");
   expect(cookie).toContain("Secure");
   expect(cookie).toContain("SameSite=Lax");
+});
+
+test("o cookie recebido no login dá acesso à API", async () => {
+  await api.entrarComo("admin");
+  const login = await api.pedir("POST", "/auth/login", { email: "admin@empresa.com", senha: SENHA });
+  const cookie = login.headers.get("set-cookie")!.split(";")[0]!;
+  expect((await api.pedir("GET", "/auth/eu", undefined, cookie)).status).toBe(200);
 });
 
 test("sem cookie seguro, o login funciona em HTTP local", async () => {

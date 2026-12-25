@@ -6,7 +6,7 @@ import { abrirBancoDeTeste } from "../helpers/banco";
 let banco: Awaited<ReturnType<typeof abrirBancoDeTeste>>;
 
 beforeAll(async () => {
-  banco = await abrirBancoDeTeste();
+  banco = await abrirBancoDeTeste("criar_admin");
 });
 afterAll(() => banco?.fechar());
 beforeEach(() => banco.limpar());

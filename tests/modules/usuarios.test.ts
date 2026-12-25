@@ -8,7 +8,7 @@ let banco: Awaited<ReturnType<typeof abrirBancoDeTeste>>;
 let api: ReturnType<typeof criarCliente>;
 
 beforeAll(async () => {
-  banco = await abrirBancoDeTeste();
+  banco = await abrirBancoDeTeste("usuarios");
   api = criarCliente(banco.db);
 });
 afterAll(() => banco?.fechar());

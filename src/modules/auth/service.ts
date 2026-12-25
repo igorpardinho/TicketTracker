@@ -38,15 +38,19 @@ export async function entrar(db: Db, email: string, senha: string) {
   if (!encontrado || !senhaCorreta) throw new CredenciaisInvalidasError();
 
   const { usuario } = encontrado;
-  await db.delete(sessoes).where(and(eq(sessoes.usuarioId, usuario.id), lte(sessoes.expiraEm, new Date())));
+  return { token: await iniciarSessao(db, usuario.id), usuario };
+}
+
+export async function iniciarSessao(db: Db, usuarioId: number) {
+  await db.delete(sessoes).where(and(eq(sessoes.usuarioId, usuarioId), lte(sessoes.expiraEm, new Date())));
 
   const token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
   await db.insert(sessoes).values({
     tokenHash: hashDoToken(token),
-    usuarioId: usuario.id,
+    usuarioId,
     expiraEm: new Date(Date.now() + DURACAO_SESSAO_SEGUNDOS * 1000),
   });
-  return { token, usuario };
+  return token;
 }
 
 export async function usuarioDaSessao(db: Db, token: string) {

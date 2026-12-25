@@ -22,7 +22,7 @@ A API sobe em http://localhost:3000, com a documentação em `/openapi`.
 |---|---|
 | `bun run dev` | Sobe a API e reinicia a cada alteração |
 | `bun run start` | Sobe a API |
-| `bun run test` | Roda os testes (exige o banco no ar; usa e recria o banco `ticket_tracker_test`) |
+| `bun run test` | Roda os testes (exige o banco no ar; recria os bancos `ticket_tracker_test_*`) |
 | `bun run typecheck` | Verifica os tipos |
 | `bun run db:generate` | Gera uma migration a partir de `src/db/schema.ts` |
 | `bun run db:migrate` | Aplica as migrations |
@@ -36,5 +36,10 @@ A API sobe em http://localhost:3000, com a documentação em `/openapi`.
 | `GET /auth/eu` | Usuário com login |
 | `POST /usuarios` | Admin |
 | `GET /usuarios` | Admin |
+| `POST /chamados` | Solicitante |
+| `GET /chamados` e `GET /chamados/:id` | Todos com login; solicitante vê só os próprios |
+| `PATCH /chamados/:id/status` | Atendente e admin |
+
+O status segue `aberto` → `em_andamento` → `resolvido` → `fechado`. Um chamado `resolvido` pode voltar para `aberto`; `fechado` é definitivo.
 
 A sessão fica em um cookie `HttpOnly` e dura 7 dias. Em produção, use HTTPS e `COOKIE_SECURE=true`.

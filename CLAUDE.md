@@ -23,9 +23,10 @@ Nenhum comportamento novo ou correção de bug entra sem um teste que falhou ant
 ### Como testar
 - Os testes ficam em `tests/`, espelhando `src/`, com nomes em português que descrevem o comportamento.
 - Rotas: use `createApp({ db, cookieSeguro }).handle(new Request(...))`, sem abrir porta. Verifique status e corpo.
-- Banco: use o Postgres real no banco `ticket_tracker_test`, nunca mocks do Drizzle nem o banco de desenvolvimento. Limpe as tabelas em `beforeEach`.
-- Use `abrirBancoDeTeste()` (`tests/helpers/banco.ts`) para o banco e `criarCliente(db)` (`tests/helpers/api.ts`) para requisições e login.
-- Não rode dois processos de teste com banco ao mesmo tempo: eles recriam o mesmo `ticket_tracker_test`.
+- Banco: use o Postgres real em um banco de teste, nunca mocks do Drizzle nem o banco de desenvolvimento. Limpe as tabelas em `beforeEach`.
+- Use `abrirBancoDeTeste("<nome>")` (`tests/helpers/banco.ts`) para o banco, com um nome único por arquivo, pois os arquivos rodam em paralelo, e `criarCliente(db)` (`tests/helpers/api.ts`) para requisições e login.
+- Não rode a mesma suíte duas vezes ao mesmo tempo: as execuções recriam os mesmos bancos.
+- `entrarComo(perfil)` abre a sessão sem calcular hash de senha. Evite Argon2 em testes que não tratam de senha.
 - Em cada rota, cubra o caso de sucesso, entrada inválida e cada regra de negócio que possa rejeitar a operação.
 
 ## Arquitetura
@@ -36,6 +37,7 @@ Estrutura atual:
 - `src/erros.ts`: converte erros de domínio em status HTTP; registre aqui cada erro novo
 - `src/modules/auth/`: login, sessões e `plugin.ts`, que protege as rotas
 - `src/modules/usuarios/`: cadastro e listagem
+- `src/modules/chamados/`: abertura, consulta e mudança de status; as transições ficam em `ORIGENS`, no `service.ts`
 - `scripts/`: tarefas de terminal, como criar o primeiro admin
 - `src/db/schema.ts`: tabelas e enums; `src/db/index.ts`: `createDb(url)`
 - `drizzle/`: migrations geradas
@@ -67,7 +69,7 @@ Regras:
 - Sessões ficam no banco, com o hash do token; o token só vai no cookie `HttpOnly`.
 - Toda rota nova declara `perfis: [...]` (de `auth/plugin.ts`) e tem testes para 401 e 403. Rota pública é exceção e precisa ser combinada.
 - Nunca devolva nem registre em log senha, hash ou token.
-- As permissões sobre chamados ainda não foram definidas. Combine antes de criar esses endpoints.
+- Solicitante abre chamados e só alcança os próprios (os demais respondem 404). Atendente e admin veem todos e mudam o status. O filtro fica no service (`visiveisPara`); use-o em toda consulta nova de chamados.
 
 ## Git
 Commits em português no padrão Conventional Commits (`feat:`, `fix:`, `docs:`), cada um com os testes do que altera.

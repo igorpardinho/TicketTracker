@@ -3,6 +3,7 @@ import { Elysia, t } from "elysia";
 import type { Db } from "./db";
 import { tratamentoDeErros } from "./erros";
 import { authRoutes } from "./modules/auth/routes";
+import { chamadosRoutes } from "./modules/chamados/routes";
 import { usuariosRoutes } from "./modules/usuarios/routes";
 
 export const createApp = ({ db, cookieSeguro }: { db: Db; cookieSeguro: boolean }) =>
@@ -14,4 +15,5 @@ export const createApp = ({ db, cookieSeguro }: { db: Db; cookieSeguro: boolean 
       detail: { summary: "Indica se a API está no ar" },
     })
     .use(authRoutes(db, cookieSeguro))
-    .use(usuariosRoutes(db));
+    .use(usuariosRoutes(db))
+    .use(chamadosRoutes(db));
