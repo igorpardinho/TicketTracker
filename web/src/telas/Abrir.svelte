@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, tick } from "svelte";
   import BotaoCaneta from "../componentes/BotaoCaneta.svelte";
+  import Canhoto from "../componentes/Canhoto.svelte";
   import Campo from "../componentes/Campo.svelte";
   import Folha from "../componentes/Folha.svelte";
   import { acharRecemAberto, avisoDeLimite, LIMITES, type Pedido } from "../lib/abertura";
@@ -8,6 +9,7 @@
   import { Consulta, lerGuardado } from "../lib/consulta.svelte";
   import type { Chamado } from "../lib/fila";
   import { memoria } from "../lib/memoria";
+  import { comMovimento } from "../lib/movimento";
   import { navegacao } from "../lib/navegacao.svelte";
   import { aberturas } from "../lib/rascunhos";
   import type { Usuario } from "../lib/rotas";
@@ -25,7 +27,15 @@
   // A tela é recriada quando a pessoa muda.
   // svelte-ignore state_referenced_locally
   const chave = String(usuario.id);
-  const { conteudo: pedido, enviando, erro } = $derived(aberturas.ler(chave));
+  const { conteudo, enviando, erro } = $derived(aberturas.ler(chave));
+
+  // O chamado confirmado, enquanto o canhoto dele se destaca. Até a tela trocar, o formulário fica como estava.
+  let solto = $state.raw<Chamado | null>(null);
+  let enviado = $state.raw<Pedido | null>(null);
+  const pedido = $derived(enviado ?? conteudo);
+  const ocupado = $derived(enviando || solto !== null);
+  let canhoto = $state<HTMLElement>();
+  let voando = $state(false);
 
   const SEM_ERROS = { titulo: "", descricao: "" };
   let erros = $state.raw(SEM_ERROS);
@@ -49,31 +59,31 @@
   }
 
   // Sem resposta, o chamado pode ter sido gravado: procura por ele antes de falar em erro.
-  async function conferir(enviado: Pedido, antes: Chamado[] | undefined, falha: Falha) {
+  async function conferir(texto: Pedido, antes: Chamado[] | undefined, falha: Falha) {
     const emDia = await consulta.refazer();
-    const achado = emDia ? acharRecemAberto(antes, lerGuardado<Chamado[]>("chamados") ?? [], enviado) : undefined;
+    const achado = emDia ? acharRecemAberto(antes, lerGuardado<Chamado[]>("chamados") ?? [], texto) : undefined;
     return achado ?? (emDia && antes ? falha.texto : NAO_CONFIRMOU);
   }
 
   async function enviar(evento: SubmitEvent) {
     evento.preventDefault();
-    if (enviando) return;
+    if (ocupado) return;
     const faltando = {
       titulo: pedido.titulo.trim() ? "" : "Escreva o problema",
       descricao: pedido.descricao.trim() ? "" : "Escreva a descrição",
     };
     if (marcar(faltando)) return;
 
-    const enviado = pedido;
+    const texto = pedido;
     const antes = consulta.dados;
     aberturas.comecarEnvio(chave);
-    const { dados, falha } = await pedir(api.chamados.post(enviado));
+    const { dados, falha } = await pedir(api.chamados.post(texto));
     if (falha?.status === 401) {
       // A tela de login já explica.
       aberturas.falhou(chave, null);
       return sessao.venceu();
     }
-    const resultado = dados ?? (falha.status === 0 ? await conferir(enviado, antes, falha) : falha.texto);
+    const resultado = dados ?? (falha.status === 0 ? await conferir(texto, antes, falha) : falha.texto);
     if (typeof resultado === "string") {
       aberturas.falhou(chave, resultado);
       await tick();
@@ -83,21 +93,39 @@
       });
       return;
     }
-    concluir(resultado);
+    concluir(resultado, texto);
   }
 
-  function concluir(chamado: Chamado) {
+  async function concluir(chamado: Chamado, texto: Pedido) {
+    enviado = texto;
+    solto = chamado;
     aberturas.entregue(chave);
     consulta.mudar((lista) => [chamado, ...lista.filter((c) => c.id !== chamado.id)]);
+    if (aberta) await destacar();
     // Quem já foi para outra tela fica nela.
     if (!aberta) return;
     memoria.guardar("canhotos/novo", chamado.id);
     navegacao.ir("/canhotos", { chamado: chamado.id });
   }
+
+  // Solta o canhoto pelo picote, girando por um dos cantos. Fora da vista, não há o que mostrar.
+  async function destacar() {
+    await tick();
+    if (!canhoto || !comMovimento()) return;
+    const { top, bottom } = canhoto.getBoundingClientRect();
+    if (top >= innerHeight || bottom <= 0) return;
+    voando = true;
+    const solta = canhoto.animate(
+      { transform: ["none", "translateY(26px) rotate(3deg)"] },
+      { duration: 320, easing: "cubic-bezier(0.3, 0.1, 0.2, 1)", fill: "forwards" },
+    );
+    // Uma animação cancelada rejeita, e a tela troca do mesmo jeito.
+    await solta.finished.catch(() => {});
+  }
 </script>
 
 <div class="bloco">
-  <Folha>
+  <Folha canto={0}>
     <h1 tabindex="-1">Abrir chamado</h1>
     <form onsubmit={enviar} novalidate>
       <Campo
@@ -106,7 +134,7 @@
         maximo={LIMITES.titulo}
         erro={erros.titulo}
         dica={avisoDeLimite(pedido.titulo, LIMITES.titulo)}
-        travado={enviando}
+        travado={ocupado}
         aoMudar={(titulo) => mudar({ titulo })}
         bind:this={titulo}
       />
@@ -116,21 +144,34 @@
         maximo={LIMITES.descricao}
         erro={erros.descricao}
         dica={avisoDeLimite(pedido.descricao, LIMITES.descricao)}
-        travado={enviando}
+        travado={ocupado}
         linhas
         aoMudar={(descricao) => mudar({ descricao })}
         bind:this={descricao}
       />
       {#if erro}<p role="alert">{erro}</p>{/if}
-      <BotaoCaneta tipo="submit" ocupado={enviando}>Abrir chamado</BotaoCaneta>
+      <BotaoCaneta tipo="submit" {ocupado}>Abrir chamado</BotaoCaneta>
     </form>
   </Folha>
+  <div
+    class="canhoto"
+    aria-hidden="true"
+    style:view-transition-name={voando && navegacao.emTransicao !== null ? "ficha" : undefined}
+    bind:this={canhoto}
+  >
+    <Canhoto chamado={solto} />
+  </div>
 </div>
 
 <style>
   .bloco {
     max-width: 520px;
     margin: 0 auto;
+  }
+
+  .canhoto {
+    position: relative;
+    transform-origin: 0 0;
   }
 
   h1 {

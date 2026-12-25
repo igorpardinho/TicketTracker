@@ -59,7 +59,7 @@ Regras:
 - Passe dependências por parâmetro, como em `createApp({ db })` e `chamadosRoutes(db)`. Não crie conexões globais nem ao importar um módulo.
 - Um módulo usa outro por `service.ts`, `model.ts` ou `auth/plugin.ts`, nunca por `routes.ts`.
 - O front importa de `src/` só tipos (`import type`) e chama a API por `pedir(api...)`, em `web/src/lib/api.ts`.
-- Tela que mostra dados da API usa `Consulta` (`web/src/lib/consulta.svelte.ts`), que os mantém em dia. O que muda a visão, como filtro e busca, fica na URL. O que fica em `memoria` some quando a pessoa muda. O que a API confirmou entra na tela por `consulta.mudar`, que descarta consultas mais antigas.
+- Tela que mostra dados da API usa `Consulta` (`web/src/lib/consulta.svelte.ts`), que os mantém em dia. O que muda a visão, como filtro e busca, fica na URL. O que fica em `memoria` some quando a pessoa muda. O que a API confirmou entra na tela por `consulta.mudar`, que descarta consultas mais antigas. Texto ainda não enviado fica em `Rascunhos` (`web/src/lib/rascunhos.ts`), com o dono na chave.
 - Movimento feito em código pergunta antes a `comMovimento()` (`web/src/lib/movimento.ts`).
 - Endereço novo no front entra em `web/src/lib/rotas.ts` e em `src/web.ts`, e não pode repetir um da API.
 - Não crie camada de repository, interfaces com uma só implementação nem abstrações para uso futuro.
