@@ -27,8 +27,10 @@
   let erro = $state<string | null>(null);
 
   // Outra pessoa mudou o chamado: a confirmação pedida antes não vale mais.
+  // O valor derivado só avisa quando muda; a prop avisa a cada consulta, mesmo igual.
+  const atual = $derived(situacao);
   $effect(() => {
-    situacao;
+    atual;
     confirmando = null;
   });
 
