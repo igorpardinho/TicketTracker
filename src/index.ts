@@ -4,5 +4,8 @@ import { loadEnv } from "./env";
 
 const { databaseUrl, port, cookieSeguro } = loadEnv(process.env);
 
-createApp({ db: createDb(databaseUrl).db, cookieSeguro }).listen(port);
+// Existe depois de `bun run build`.
+const web = (await Bun.file("web/dist/index.html").exists()) ? "web/dist" : undefined;
+
+createApp({ db: createDb(databaseUrl).db, cookieSeguro, web }).listen(port);
 console.log(`TicketTracker em http://localhost:${port} (documentação em /openapi)`);

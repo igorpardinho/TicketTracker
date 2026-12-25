@@ -419,3 +419,7 @@ FodyWeavers.xsd
 
 # Ignorar dados do banco local do Docker
 mysql_data/
+# Front compilado e resultados dos testes de tela
+web/dist/
+test-results/
+playwright-report/

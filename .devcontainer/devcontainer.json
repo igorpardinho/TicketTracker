@@ -3,17 +3,19 @@
   "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
   "features": {
     "ghcr.io/devcontainers/features/docker-in-docker:2": {},
-    "ghcr.io/devcontainers/features/github-cli:1": {}
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    "ghcr.io/devcontainers/features/node:1": { "version": "24" }
   },
   "remoteEnv": {
     "PATH": "/home/vscode/.bun/bin:${containerEnv:PATH}"
   },
   "onCreateCommand": "curl -fsSL https://bun.sh/install | bash -s bun-v1.5.0",
-  "updateContentCommand": "/home/vscode/.bun/bin/bun install --frozen-lockfile",
+  "updateContentCommand": "/home/vscode/.bun/bin/bun install --frozen-lockfile && /home/vscode/.bun/bin/bun --bun playwright install --with-deps chromium-headless-shell",
   "postCreateCommand": "[ -f .env ] || sed \"s/troque-esta-senha/$(openssl rand -hex 16)/\" .env.example > .env",
   "postStartCommand": "docker compose up -d --wait && /home/vscode/.bun/bin/bun run db:migrate",
-  "forwardPorts": [3000],
+  "forwardPorts": [5173, 3000],
   "portsAttributes": {
+    "5173": { "label": "Front" },
     "3000": { "label": "API" }
   }
 }

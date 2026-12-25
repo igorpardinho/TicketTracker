@@ -1,0 +1,73 @@
+<script lang="ts">
+  import { onMount, tick } from "svelte";
+  import Cabecalho from "./componentes/Cabecalho.svelte";
+  import { navegacao } from "./lib/navegacao.svelte";
+  import { destinoSeguro, resolver, tituloDaTela } from "./lib/rotas";
+  import { sessao } from "./lib/sessao.svelte";
+  import EmBreve from "./telas/EmBreve.svelte";
+  import Entrar from "./telas/Entrar.svelte";
+  import SemConexao from "./telas/SemConexao.svelte";
+
+  const destino = $derived(resolver(navegacao.caminho, sessao.usuario));
+  const titulo = $derived("ir" in destino ? "" : tituloDaTela(destino));
+
+  onMount(() => {
+    sessao.carregar();
+  });
+
+  $effect(() => {
+    if (sessao.estado !== "pronta" || !("ir" in destino)) return;
+    const acabouDeEntrar = navegacao.caminho === "/entrar" && sessao.usuario;
+    const volta = new URLSearchParams(location.search).get("volta");
+    navegacao.ir(acabouDeEntrar ? destinoSeguro(volta, acabouDeEntrar.perfil) : destino.ir, { trocar: true });
+  });
+
+  // Ao trocar de tela, o foco vai para o título novo. Na primeira, fica com o navegador.
+  let primeira = true;
+  $effect(() => {
+    if (sessao.estado === "sem-conexao") primeira = false;
+    if (sessao.estado !== "pronta" || !titulo) return;
+    document.title = `${titulo} | TicketTracker`;
+    // Espera a tela nova ser desenhada para achar o título dela.
+    if (!primeira) tick().then(() => document.querySelector("h1")?.focus());
+    primeira = false;
+  });
+</script>
+
+<svelte:document onvisibilitychange={() => !document.hidden && sessao.carregar()} />
+
+{#if sessao.estado === "carregando"}
+  <p class="abrindo">Abrindo o TicketTracker</p>
+{:else if sessao.estado === "sem-conexao"}
+  <SemConexao />
+{:else if !("ir" in destino)}
+  {#if destino.tela === "entrar"}
+    <Entrar />
+  {:else if sessao.usuario}
+    <Cabecalho usuario={sessao.usuario} />
+    <main>
+      <EmBreve {titulo} />
+    </main>
+  {/if}
+{/if}
+
+<style>
+  main {
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 40px 20px 72px;
+  }
+
+  /* Só aparece se a resposta demorar. */
+  .abrindo {
+    padding: 40px 20px;
+    text-align: center;
+    animation: aparecer 0.2s 0.5s both;
+  }
+
+  @keyframes aparecer {
+    from {
+      opacity: 0;
+    }
+  }
+</style>
