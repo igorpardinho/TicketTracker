@@ -24,6 +24,8 @@ A senha é conferida fora de transação, porque o cálculo é lento de propósi
 - **Entrar:** a sessão é criada em uma transação que trava a linha da pessoa e exige o mesmo hash que foi conferido. Se
   mudou, 401, como senha errada. Se a conta foi desativada no meio, 403.
 - **Trocar a senha:** o `UPDATE` só vale se o hash ainda for o conferido. Se mudou, 403, "Senha atual incorreta".
+- **Ações do admin:** cadastrar, redefinir senha e ativar ou desativar travam a conta de quem pede e exigem que ela ainda
+  esteja ativa. Se foi desativada no meio, 401. Acrescentado depois da revisão da Tarefa 1.
 
 ## 2. Idempotência
 `POST /chamados` e `POST /chamados/:id/comentarios` aceitam o cabeçalho opcional `Idempotency-Key`, um UUID.

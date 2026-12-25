@@ -221,12 +221,12 @@ test("código e tempo de espera chegam a quem chamou", ...)
   - `auth/sessoes.ts`: `iniciarSessao`, `usuarioDaSessao`, `sair`, `encerrarSessoes(db: Conexao, usuarioId: number)`, `DURACAO_SESSAO_SEGUNDOS`.
   - `auth/senhas.ts`: `entrar`, `trocarSenha`, `conferirSenha`.
   - `auth/tentativas.ts`: `registrarTentativa`, `esquecerTentativa`, `liberarConta(db: Conexao, email: string)`.
-  - `usuarios/service.ts`: `criarUsuario`, `listarUsuarios`, `redefinirSenha`, `definirAtivo`, com as assinaturas atuais.
+  - `usuarios/service.ts`: `criarUsuario`, `cadastrarUsuario`, `listarUsuarios`, `redefinirSenha`, `definirAtivo`, com as assinaturas atuais, e `exigirAdminAtivo`, que os três do admin usam.
 
 - [ ] **Passo 1:** `bun run test` antes de mexer. Anote o total de testes; ele não pode cair até o fim da Tarefa 7.
 - [ ] **Passo 2:** crie `campos.ts` e mova os schemas comuns. `bun run typecheck` passa.
 - [ ] **Passo 3:** divida `auth/service.ts`. Consultas e travas vão para `repositorio.ts`; os limites e os comentários que explicam o porquê acompanham o código.
-- [ ] **Passo 4:** mova `redefinirSenha` e `definirAtivo` para `usuarios`, usando `encerrarSessoes` e `liberarConta` dentro da mesma transação.
+- [ ] **Passo 4:** mova `cadastrarUsuario`, `redefinirSenha`, `definirAtivo` e `exigirAdminAtivo` para `usuarios`, usando `encerrarSessoes` e `liberarConta` dentro da mesma transação.
 - [ ] **Passo 5:** `grep -rn "usuarios/" src/modules/auth`. Esperado: nada.
 - [ ] **Passo 6:** suíte completa, com o mesmo total de testes, `test:telas` e commit `refactor: separa sessões, senhas e tentativas, e tira contas de auth`.
 

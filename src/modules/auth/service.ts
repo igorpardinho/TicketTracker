@@ -1,7 +1,7 @@
 import { and, eq, gt, inArray, lte, ne, or, sql } from "drizzle-orm";
 import type { Conexao, Db } from "../../db";
 import { sessoes, tentativasLogin, usuarios } from "../../db/schema";
-import { camposPublicos, UsuarioNaoEncontradoError } from "../usuarios/service";
+import { camposPublicos, inserirUsuario, type NovoUsuario, UsuarioNaoEncontradoError } from "../usuarios/service";
 
 export const DURACAO_SESSAO_SEGUNDOS = 7 * 24 * 60 * 60;
 // Erros aceitos por prazo. O principal é por conta e endereço: errar a senha de alguém não o impede de entrar de outro lugar.
@@ -160,12 +160,33 @@ export async function trocarSenha(
   });
 }
 
+// Confere de novo, na hora de gravar, se quem pede ainda é um admin ativo: outro pode tê-lo desativado durante o pedido.
+// Trava as duas contas, sempre na mesma ordem, para dois admins agindo um sobre o outro não se bloquearem.
+async function exigirAdminAtivo(tx: Conexao, adminId: number, alvoId = adminId) {
+  const contas = await tx
+    .select({ id: usuarios.id, ativo: usuarios.ativo })
+    .from(usuarios)
+    .where(inArray(usuarios.id, [adminId, alvoId]))
+    .orderBy(usuarios.id)
+    .for("update");
+  if (!contas.some((conta) => conta.id === adminId && conta.ativo)) throw new NaoAutenticadoError();
+}
+
+export async function cadastrarUsuario(db: Db, adminId: number, { senha, ...dados }: NovoUsuario) {
+  const senhaHash = await Bun.password.hash(senha);
+  return db.transaction(async (tx) => {
+    await exigirAdminAtivo(tx, adminId);
+    return inserirUsuario(tx, { ...dados, senhaHash });
+  });
+}
+
 // Redefinição pelo admin: encerra todas as sessões da pessoa e libera a conta se estiver bloqueada.
 export async function redefinirSenha(db: Db, adminId: number, id: number, novaSenha: string) {
   if (id === adminId) throw new ContaPropriaError("Para trocar a própria senha, informe a senha atual em /auth/senha");
 
   const senhaHash = await Bun.password.hash(novaSenha);
   await db.transaction(async (tx) => {
+    await exigirAdminAtivo(tx, adminId, id);
     const [usuario] = await tx
       .update(usuarios)
       .set({ senhaHash })
@@ -181,16 +202,8 @@ export async function definirAtivo(db: Db, adminId: number, id: number, ativo: b
   if (id === adminId) throw new ContaPropriaError("Você não pode ativar ou desativar a própria conta");
 
   return db.transaction(async (tx) => {
-    // Trava as duas contas, sempre na mesma ordem, e confere de novo quem pede:
-    // sem isso, dois admins se desativando ao mesmo tempo deixariam o sistema sem nenhum.
-    const contas = await tx
-      .select({ id: usuarios.id, ativo: usuarios.ativo })
-      .from(usuarios)
-      .where(inArray(usuarios.id, [adminId, id]))
-      .orderBy(usuarios.id)
-      .for("update");
-    if (!contas.some((conta) => conta.id === adminId && conta.ativo)) throw new NaoAutenticadoError();
-
+    // Sem isto, dois admins se desativando ao mesmo tempo deixariam o sistema sem nenhum.
+    await exigirAdminAtivo(tx, adminId, id);
     const [usuario] = await tx.update(usuarios).set({ ativo }).where(eq(usuarios.id, id)).returning(camposPublicos);
     if (!usuario) throw new UsuarioNaoEncontradoError();
     if (!ativo) await tx.delete(sessoes).where(eq(sessoes.usuarioId, id));

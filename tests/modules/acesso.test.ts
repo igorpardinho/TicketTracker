@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
 import type { Conexao } from "../../src/db";
 import { sessoes, usuarios } from "../../src/db/schema";
 import { criarCliente, SENHA } from "../helpers/api";
@@ -150,6 +151,29 @@ test("troca de senha durante a redefinição não sobrescreve a do admin", async
   expect(res.status).toBe(403);
   expect((await entrar("ana", senhaDoAdmin)).status).toBe(200);
   expect((await entrar("ana", "nova-senha-1")).status).toBe(401);
+});
+
+// Outro admin desativa `id` enquanto o pedido dessa pessoa está em andamento.
+const duranteADesativacaoDe = (id: number, pedir: () => Response | Promise<Response>) =>
+  durante(async (tx) => {
+    await tx.update(usuarios).set({ ativo: false }).where(eq(usuarios.id, id));
+    await tx.delete(sessoes).where(eq(sessoes.usuarioId, id));
+  }, pedir);
+
+test("admin desativado durante o pedido não redefine a senha de ninguém", async () => {
+  const admin = await api.entrarComo("admin");
+  const idDaAna = await idDe(await api.entrarComo("solicitante", "ana"));
+  const res = await duranteADesativacaoDe(await idDe(admin), () => redefinir(idDaAna, "nova-senha-1", admin));
+  expect(res.status).toBe(401);
+  expect((await entrar("ana", SENHA)).status).toBe(200);
+});
+
+test("admin desativado durante o pedido não cadastra ninguém", async () => {
+  const admin = await api.entrarComo("admin");
+  const novo = { nome: "Bia", email: "bia@empresa.com", perfil: "admin", senha: "senha-da-bia-1" };
+  const res = await duranteADesativacaoDe(await idDe(admin), () => api.pedir("POST", "/usuarios", novo, admin));
+  expect(res.status).toBe(401);
+  expect(await banco.db.select().from(usuarios)).toHaveLength(1);
 });
 
 test("só admin redefine senhas e desativa contas", async () => {
