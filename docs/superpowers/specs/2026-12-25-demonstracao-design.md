@@ -1,6 +1,6 @@
 # Demonstração pública do TicketTracker
 
-Status: proposto em 2026-12-25, aguardando aprovação
+Status: aprovado em 2026-12-25
 
 ## Intenção
 Quem abre o link do portfólio entra com um clique e usa o sistema de verdade, sem cadastro.
