@@ -32,6 +32,10 @@ test("sem a demonstração, não há faixa", () => {
   expect(codigo.includes("Ver como")).toBe(false);
 });
 
+test("sem a demonstração, as consultas não pausam", () => {
+  expect(codigo.includes("wheel")).toBe(false);
+});
+
 test("sem a demonstração, só o cliente da API do sistema é montado", () => {
   expect(codigo.match(/\(location\.origin,/g)).toHaveLength(1);
 });
