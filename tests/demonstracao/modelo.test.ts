@@ -15,18 +15,55 @@ beforeEach(() => demo.limpar());
 
 const ativos = () => demo.controle.select().from(modelos).where(eq(modelos.ativo, true));
 
-test("monta o modelo com as três contas e um chamado em cada situação", async () => {
-  const modelo = await demo.montar();
-  expect((await ativos()).map(({ banco }) => banco)).toEqual([modelo]);
-  // O modelo não aceita conexões, então quem é conferida é uma cópia.
+// O modelo não aceita conexões, então quem é conferida é uma cópia.
+async function lerDados(agora?: Date) {
+  const modelo = await demo.montar("v1", agora);
   const copia = modelo.replace("modelo_v1", "copia");
   await demo.bancos.copiar(modelo, copia);
   const sql = postgres(demo.bancos.urlDe(copia), { max: 1 });
-  const contas = await sql<{ perfil: string }[]>`select perfil from usuarios order by perfil`;
-  const situacoes = await sql<{ status: string }[]>`select status from chamados order by status`;
+  const contas = await sql<{ id: number; nome: string; perfil: string }[]>`select id, nome, perfil from usuarios order by id`;
+  const chamados = await sql<{ id: number; titulo: string; status: string; data: Date; dono: string }[]>`
+    select c.id, titulo, status, data_criacao as data, nome as dono
+    from chamados c join usuarios u on u.id = usuario_id order by c.id`;
+  const comentarios = await sql<{ chamado: number; interno: boolean; data: Date; perfil: string }[]>`
+    select chamado_id as chamado, interno, c.data_criacao as data, perfil
+    from comentarios c join usuarios u on u.id = autor_id order by c.id`;
   await sql.end();
-  expect(contas.map(({ perfil }) => perfil)).toEqual(["solicitante", "atendente", "admin"]);
-  expect(situacoes.map(({ status }) => status)).toEqual(["aberto", "em_andamento", "resolvido", "fechado"]);
+  return { modelo, contas, chamados, comentarios };
+}
+
+test("monta o modelo com cinco contas e 14 chamados nas quatro situações", async () => {
+  const { modelo, contas, chamados } = await lerDados();
+  expect((await ativos()).map(({ banco }) => banco)).toEqual([modelo]);
+  expect(contas.map(({ perfil }) => perfil).sort()).toEqual(["admin", "atendente", "solicitante", "solicitante", "solicitante"]);
+  expect(chamados).toHaveLength(14);
+  expect([...new Set(chamados.map(({ status }) => status))].sort()).toEqual(["aberto", "em_andamento", "fechado", "resolvido"]);
+  const daAna = chamados.filter(({ dono }) => dono === "Ana");
+  expect(daAna).toHaveLength(4);
+  expect(daAna.map(({ status }) => status)).toEqual(expect.arrayContaining(["em_andamento", "resolvido"]));
+  expect(daAna.find(({ titulo }) => titulo === "Monitor piscando")?.status).toBe("aberto");
+});
+
+test("as datas dos chamados e das conversas fazem sentido", async () => {
+  const agora = new Date();
+  const { chamados, comentarios } = await lerDados(agora);
+  const datas = chamados.map(({ data }) => data.getTime());
+  expect(datas).toEqual([...datas].sort((a, b) => a - b));
+  expect(new Set(datas).size).toBe(14);
+  expect(datas[0]).toBeGreaterThan(agora.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const ultima = new Map(chamados.map(({ id, data }) => [id, data.getTime()]));
+  for (const { chamado, data } of comentarios) {
+    // Depois do chamado e do comentário anterior.
+    expect(data.getTime()).toBeGreaterThan(ultima.get(chamado)!);
+    expect(data.getTime()).toBeLessThanOrEqual(agora.getTime());
+    ultima.set(chamado, data.getTime());
+  }
+});
+
+test("há anotações internas em pelo menos quatro chamados, sempre da equipe", async () => {
+  const internos = (await lerDados()).comentarios.filter(({ interno }) => interno);
+  expect(new Set(internos.map(({ chamado }) => chamado)).size).toBeGreaterThanOrEqual(4);
+  expect(internos.filter(({ perfil }) => perfil === "solicitante")).toEqual([]);
 });
 
 test("o modelo fica fechado para conexões", async () => {

@@ -172,8 +172,8 @@ test("conta criada pelo admin entra com e-mail e senha dentro da visita", async 
 });
 
 test("recusa o que passa do limite de chamados, comentários e contas", async () => {
-  // O modelo já traz 4 chamados, 3 comentários e 3 contas.
-  const pessoa = abrirNavegador(abrir({ chamados: 5, comentarios: 4, contas: 4 }));
+  // O modelo já traz 14 chamados, 23 comentários e 5 contas.
+  const pessoa = abrirNavegador(abrir({ chamados: 15, comentarios: 24, contas: 6 }));
   await pessoa.entrar("solicitante");
   const chamado = { titulo: "x", descricao: "x" };
   const aberto = await pessoa.pedir("POST", "/chamados", chamado);
@@ -246,7 +246,7 @@ test("recomeçar traz os dados de volta ao começo", async () => {
   expect(await res.json()).toMatchObject({ nome: "Caio" });
   const lista = await (await pessoa.pedir("GET", "/chamados")).text();
   expect(lista).not.toContain("Vai sumir");
-  expect(JSON.parse(lista)).toHaveLength(4);
+  expect(JSON.parse(lista)).toHaveLength(14);
   expect(await visitasAbertas()).toBe(1);
 });
 

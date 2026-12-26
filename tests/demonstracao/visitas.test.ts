@@ -29,7 +29,7 @@ test("a visita nasce com os dados do modelo e datas recentes", async () => {
   const [chamado] = await sql<{ total: number; ultimo: Date }[]>`select count(*)::int total, max(data_criacao) ultimo from chamados`;
   const [comentario] = await sql<{ ultimo: Date }[]>`select max(data_criacao) ultimo from comentarios`;
   await sql.end();
-  expect(chamado!.total).toBe(4);
+  expect(chamado!.total).toBe(14);
   for (const { ultimo } of [chamado!, comentario!]) expect(Date.now() - ultimo.getTime()).toBeWithin(0, DIA);
 });
 
