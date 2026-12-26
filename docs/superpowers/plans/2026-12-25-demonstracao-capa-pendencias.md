@@ -4,19 +4,19 @@
 > plano (`2026-12-25-demonstracao-capa.md`). Cada item segue o TDD do projeto: primeiro o teste que falha.
 
 A revisão independente da branch `feat/demonstracao-capa`, em 2026-12-25, não achou nada crítico nem mudança na instalação
-normal. Só o item 3 foi corrigido. Os demais vieram da leitura do código: nenhum foi reproduzido em execução.
+normal. Os itens 1 a 8 estão corrigidos. Falta o 9, que depende da faixa e entra com ela.
 
 Os arquivos principais são `web/src/telas/Capa.svelte` e `tests/e2e/demonstracao/capa.e2e.ts`.
 
 ## Importantes: corrigir primeiro
 
-- [ ] **1. Um rascunho da visita anterior pode aparecer na nova.** Em `entrar`, `sessao.esquecerTudo()` só roda depois do
+- [x] **1. Um rascunho da visita anterior pode aparecer na nova.** Em `entrar`, `sessao.esquecerTudo()` só roda depois do
   sucesso. Se o servidor cria a visita, grava o cookie e responde erro, a consulta seguinte já traz a visita nova como
   valendo, e o segundo clique não apaga nada.
   - **Teste:** Ana escreve uma resposta sem enviar; os cookies somem; `page.route` em `/demonstracao/entrar` devolve a
     resposta real (`rota.fetch()`) com status 500; sem a rota, ela clica de novo; o campo precisa estar vazio.
   - **Correção:** chamar `esquecerTudo` antes do `POST` quando `visitaValendo` for falso.
-- [ ] **2. Uma consulta atrasada apaga o aviso de "cheia".** `consultar` não descarta respostas antigas: a da abertura, se
+- [x] **2. Uma consulta atrasada apaga o aviso de "cheia".** `consultar` não descarta respostas antigas: a da abertura, se
   chegar depois da que veio após o clique, vale por cima. Também pode fazer falhar, às vezes, o teste "cheia no momento do clique".
   - **Teste:** segurar a primeira consulta, com `vaga: true`; responder "cheia" às demais e 503 à entrada; clicar; soltar a
     primeira; o aviso continua.
@@ -27,16 +27,16 @@ Os arquivos principais são `web/src/telas/Capa.svelte` e `tests/e2e/demonstraca
 
 ## Menores
 
-- [ ] **4. Fora do ar com cookie de visita.** `/auth/eu` falha antes, e `App.svelte` mostra "Sem conexão. Verifique a internet",
+- [x] **4. Fora do ar com cookie de visita.** `/auth/eu` falha antes, e `App.svelte` mostra "Sem conexão. Verifique a internet",
   sem o link do código. O design pede que a capa apareça. **Correção:** na compilação da demonstração, mostrar `Capa` também
   no estado `sem-conexao`. Teste: `/auth/eu` e `/demonstracao` com 500.
-- [ ] **5. Aviso parado.** Com a capa aberta por horas, ela segue dizendo "Some em 23 h" ou "cheia". **Correção:** consultar de
+- [x] **5. Aviso parado.** Com a capa aberta por horas, ela segue dizendo "Some em 23 h" ou "cheia". **Correção:** consultar de
   novo quando a aba volta a ficar visível, se não houver entrada em curso.
-- [ ] **6. `VITE_DEMONSTRACAO=false` liga a capa,** porque o texto "false" conta como verdadeiro. **Correção:** comparar com
-  `"true"` em `App.svelte`.
-- [ ] **7. Sobra na compilação normal:** a chamada `treaty(...)` de `web/src/lib/api-demonstracao.ts`, sem uso e inofensiva.
+- [x] **6. `VITE_DEMONSTRACAO=false` liga a capa,** porque o texto "false" conta como verdadeiro. **Correção:** comparar com
+  `"true"` em cada condição de `App.svelte`; guardada em uma constante, a compilação normal deixa de descartar a capa.
+- [x] **7. Sobra na compilação normal:** a chamada `treaty(...)` de `web/src/lib/api-demonstracao.ts`, sem uso e inofensiva.
   **Correção:** `/* @__PURE__ */` antes dela, e conferir em `web/dist`.
-- [ ] **8. Voltar do navegador durante a espera** recria a capa destravada, e outro clique pode criar uma segunda visita.
+- [x] **8. Voltar do navegador durante a espera** recria a capa destravada, e outro clique pode criar uma segunda visita.
   **Correção:** guardar a entrada em curso fora do componente.
 - [ ] **9. Duas abas:** uma cria uma visita nova, e a outra, com o rascunho antigo, segue sem passar pela capa.
   **Correção:** na faixa, comparar o `expiraEm` e limpar quando ele mudar.

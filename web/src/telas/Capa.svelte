@@ -1,57 +1,82 @@
-<script lang="ts">
-  import { onMount } from "svelte";
-  import BotaoCaneta from "../componentes/BotaoCaneta.svelte";
-  import Folha from "../componentes/Folha.svelte";
-  import FormularioDeEntrada from "../componentes/FormularioDeEntrada.svelte";
+<script module lang="ts">
   import { pedir } from "../lib/api";
   import { apiDaDemonstracao } from "../lib/api-demonstracao";
-  import { avisoDaCapa, PERFIS, type SituacaoDaVisita, visitaValendo } from "../lib/capa";
+  import { avisoDaCapa, type SituacaoDaVisita, visitaValendo } from "../lib/capa";
   import type { Perfil } from "../lib/rotas";
   import { sessao } from "../lib/sessao.svelte";
 
   const DEMORA_MS = 3_000;
   const FORA_DO_AR = "A demonstração pode estar fora do ar. Tente entrar ou veja o código no GitHub";
 
+  // Fora do componente: o Voltar do navegador recria a capa, e a entrada em curso precisa continuar travando os botões.
   let situacao = $state.raw<SituacaoDaVisita | null>(null);
   let aviso = $state<string | null>(null);
   let entrandoComo = $state<Perfil | null>(null);
   let demorando = $state(false);
   let erro = $state<string | null>(null);
-  let comSenha = $state(false);
+  // Muda a cada consulta, para uma antiga não desfazer a mais nova.
+  let vez = 0;
 
   // Também acorda o servidor enquanto a pessoa lê, então a capa não espera por ela.
   async function consultar() {
+    const estaVez = ++vez;
     const { dados } = await pedir(apiDaDemonstracao.demonstracao.get());
-    if (dados) situacao = dados;
-    aviso = dados ? avisoDaCapa(dados, new Date()) : FORA_DO_AR;
+    if (estaVez === vez) {
+      if (dados) situacao = dados;
+      aviso = dados ? avisoDaCapa(dados, new Date()) : FORA_DO_AR;
+    }
     return dados;
   }
 
-  onMount(() => {
+  function abrir() {
+    if (entrandoComo) return;
+    situacao = null;
+    aviso = null;
+    erro = null;
     consultar();
-  });
+  }
+
+  // A capa pode ficar aberta por horas, e o aviso envelhece.
+  function atualizarSeVisivel() {
+    if (!document.hidden && !entrandoComo) consultar();
+  }
 
   async function entrar(perfil: Perfil) {
     // Dois pedidos juntos criariam duas visitas.
     if (entrandoComo) return;
     entrandoComo = perfil;
     erro = null;
+    // As contas têm os mesmos números em toda visita: o que sobrou da anterior apareceria na nova.
+    // Antes do pedido, porque a visita pode ser criada e a resposta se perder.
+    if (!visitaValendo(situacao, new Date())) sessao.esquecerTudo();
     const relogio = setTimeout(() => (demorando = true), DEMORA_MS);
     const { dados, falha } = await pedir(apiDaDemonstracao.demonstracao.entrar.post({ perfil }));
     clearTimeout(relogio);
     demorando = false;
     if (dados) {
-      // As contas têm os mesmos números em toda visita: o que sobrou da anterior apareceria na nova.
-      if (!visitaValendo(situacao, new Date())) sessao.esquecerTudo();
       sessao.assumir(dados);
-      return;
+    } else {
+      const atual = await consultar();
+      const cheia = atual && !atual.vaga && !visitaValendo(atual, new Date());
+      erro = cheia ? null : falha.texto;
     }
-    const atual = await consultar();
-    const cheia = atual && !atual.vaga && !visitaValendo(atual, new Date());
-    erro = cheia ? null : falha.texto;
     entrandoComo = null;
   }
 </script>
+
+<script lang="ts">
+  import { onMount } from "svelte";
+  import BotaoCaneta from "../componentes/BotaoCaneta.svelte";
+  import Folha from "../componentes/Folha.svelte";
+  import FormularioDeEntrada from "../componentes/FormularioDeEntrada.svelte";
+  import { PERFIS } from "../lib/capa";
+
+  let comSenha = $state(false);
+
+  onMount(abrir);
+</script>
+
+<svelte:document onvisibilitychange={atualizarSeVisivel} />
 
 <main>
   <Folha>

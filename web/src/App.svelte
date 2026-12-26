@@ -50,14 +50,15 @@
 
 <svelte:document onvisibilitychange={() => !document.hidden && sessao.carregar()} />
 
+<!-- `VITE_DEMONSTRACAO` fica escrita em cada condição: é assim que a compilação normal descarta a capa. -->
 {#if sessao.estado === "carregando"}
   <p class="abrindo">Abrindo o TicketTracker</p>
 {:else if sessao.estado === "sem-conexao"}
-  <SemConexao />
+  <!-- Fora do ar, a capa ainda apresenta o projeto e aponta para o código. -->
+  {#if import.meta.env.VITE_DEMONSTRACAO === "true"}<Capa />{:else}<SemConexao />{/if}
 {:else if !("ir" in destino)}
   {#if destino.tela === "entrar"}
-    <!-- Decidido na compilação: a instalação normal nem recebe a capa. -->
-    {#if import.meta.env.VITE_DEMONSTRACAO}<Capa />{:else}<Entrar />{/if}
+    {#if import.meta.env.VITE_DEMONSTRACAO === "true"}<Capa />{:else}<Entrar />{/if}
   {:else if sessao.usuario}
     <!-- Outra pessoa pode ter entrado em outra aba: nada do que a primeira via continua. -->
     {#key sessao.usuario.id}
