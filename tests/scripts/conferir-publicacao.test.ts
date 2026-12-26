@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { conferir } from "../../scripts/conferir-publicacao";
 import { createDemonstracao } from "../../src/demonstracao/app";
+import { LIMITES } from "../../src/demonstracao/visitas";
 import { abrirDemonstracaoDeTeste } from "../helpers/demonstracao";
 
 let demo: Awaited<ReturnType<typeof abrirDemonstracaoDeTeste>>;
@@ -23,6 +24,8 @@ beforeAll(async () => {
     segredoDaLimpeza: "segredo-da-limpeza",
     cookieSeguro: true,
     web,
+    // Cada conferência cria duas visitas, e todas vêm do mesmo endereço.
+    limites: { ...LIMITES, novasPorHora: 1_000 },
   });
 });
 afterAll(async () => {
@@ -75,6 +78,8 @@ test.each([
   ["a documentação está aberta", "/openapi", () => new Response("docs"), "/openapi"],
   ["a limpeza está aberta", "/demonstracao/limpeza", () => Response.json({ apagadas: 0 }), "/demonstracao/limpeza"],
   ["não dá para entrar", "/demonstracao/entrar", () => new Response("", { status: 500 }), "solicitante"],
+  ["não dá para recomeçar", "/demonstracao/recomecar", () => new Response("", { status: 500 }), "recomeçar"],
+  ["recomeçar não apaga nada", "/demonstracao/recomecar", () => Response.json({}), "continua na lista"],
 ])("reprova se %s", async (_, caminho, resposta, mensagem) => {
   await expect(conferirCom(comDefeito(caminho, resposta))).rejects.toThrow(mensagem);
 });

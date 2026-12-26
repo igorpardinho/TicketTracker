@@ -43,7 +43,7 @@ Em **Code → Codespaces**, crie um codespace. Ele instala o Bun, o Node e o nav
 | `bun run dev:api` | Sobe só a API |
 | `bun run demonstracao` | Sobe a demonstração local, em que cada visita tem um banco próprio; rode `bun run build:demonstracao` antes para ver as telas |
 | `bun run build` | Compila o front em `web/dist` |
-| `bun run build:demonstracao` | Compila o front da demonstração, com a capa, em `web/dist-demonstracao` |
+| `bun run build:demonstracao` | Compila o front da demonstração, com a capa e a faixa, em `web/dist-demonstracao` |
 | `bun run start` | Sobe a API, com o front se ele estiver compilado |
 | `bun run test` | Roda os testes (exige o banco no ar; recria os bancos `ticket_tracker_test_*`) |
 | `bun run test:telas` | Compila o front e testa as telas no navegador (exige o banco no ar) |

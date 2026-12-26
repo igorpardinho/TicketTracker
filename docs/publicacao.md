@@ -5,7 +5,7 @@ Como a demonstração vai para a internet, e o que configurar uma vez.
 ## O caminho
 1. **PR:** testes e um ensaio da publicação, sem publicar.
 2. **Merge na `main`:** os testes rodam de novo, e a mudança vai para **dev**. Lá ela sobe em um endereço reservado, é
-   conferida pela internet (entrar, abrir chamado, trocar de perfil) e só então é liberada.
+   conferida pela internet (entrar, abrir chamado, trocar de perfil, recomeçar) e só então é liberada.
 3. **Aprovação:** o GitHub avisa. Em **Actions → a execução → Review deployments**, aprove ou recuse.
 4. **Produção:** o mesmo commit passa pelos mesmos passos.
 
