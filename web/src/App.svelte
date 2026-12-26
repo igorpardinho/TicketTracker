@@ -66,7 +66,7 @@
     {#if import.meta.env.VITE_DEMONSTRACAO === "true"}<Capa />{:else}<Entrar />{/if}
   {:else if sessao.usuario}
     <!-- Outra pessoa pode ter entrado em outra aba: nada do que a primeira via continua. -->
-    {#key sessao.usuario.id}
+    {#key `${sessao.epoca}/${sessao.usuario.id}`}
       <Cabecalho usuario={sessao.usuario} />
       <main>
         {#if destino.tela === "fila"}
