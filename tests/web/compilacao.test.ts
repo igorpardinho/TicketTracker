@@ -28,6 +28,10 @@ test("VITE_DEMONSTRACAO=false não liga a capa", () => {
   expect(codigo.includes("Entre e mexa à vontade")).toBe(false);
 });
 
+test("sem a demonstração, não há faixa", () => {
+  expect(codigo.includes("Ver como")).toBe(false);
+});
+
 test("sem a demonstração, só o cliente da API do sistema é montado", () => {
   expect(codigo.match(/\(location\.origin,/g)).toHaveLength(1);
 });
