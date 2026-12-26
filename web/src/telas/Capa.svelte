@@ -4,6 +4,7 @@
   import { avisoDaCapa, type SituacaoDaVisita, visitaValendo } from "../lib/capa";
   import type { Perfil } from "../lib/rotas";
   import { sessao } from "../lib/sessao.svelte";
+  import { anotarVisita, esquecerVisita } from "../lib/visita";
 
   const DEMORA_MS = 3_000;
   const FORA_DO_AR = "A demonstração pode estar fora do ar. Tente entrar ou veja o código no GitHub";
@@ -23,6 +24,8 @@
     const { dados } = await pedir(apiDaDemonstracao.demonstracao.get());
     if (estaVez === vez) {
       if (dados) situacao = dados;
+      // Outra aba pode ter criado uma visita nova.
+      if (dados && anotarVisita(dados.expiraEm)) sessao.esquecerTudo();
       aviso = dados ? avisoDaCapa(dados, new Date()) : FORA_DO_AR;
     }
     return dados;
@@ -48,7 +51,10 @@
     erro = null;
     // As contas têm os mesmos números em toda visita: o que sobrou da anterior apareceria na nova.
     // Antes do pedido, porque a visita pode ser criada e a resposta se perder.
-    if (!visitaValendo(situacao, new Date())) sessao.esquecerTudo();
+    if (!visitaValendo(situacao, new Date())) {
+      sessao.esquecerTudo();
+      esquecerVisita();
+    }
     const relogio = setTimeout(() => (demorando = true), DEMORA_MS);
     const { dados, falha } = await pedir(apiDaDemonstracao.demonstracao.entrar.post({ perfil }));
     clearTimeout(relogio);

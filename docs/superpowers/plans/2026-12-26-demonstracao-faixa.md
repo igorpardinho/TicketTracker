@@ -33,12 +33,12 @@
 
 **Produz:** 14 chamados, dos quais 4 de Ana, e as contas `bruno@exemplo.com` e `livia@exemplo.com`. `PERSONAS` não muda: não se entra nelas com um clique.
 
-- [ ] **Passo 1:** testes que falham, em `modelo.test.ts`. O teste atual "monta o modelo com as três contas..." vira "monta o modelo com cinco contas e 14 chamados nas quatro situações":
+- [x] **Passo 1:** testes que falham, em `modelo.test.ts`. O teste atual "monta o modelo com as três contas..." vira "monta o modelo com cinco contas e 14 chamados nas quatro situações":
   - perfis: 3 solicitantes, 1 atendente e 1 admin; 14 chamados; as quatro situações presentes
   - Ana tem um chamado em andamento e um resolvido; "Monitor piscando" continua sendo dela e aberto, pois os testes de tela o usam
   - "as datas fazem sentido": quanto maior o número do chamado, mais recente ele é; todos têm no máximo 7 dias; nenhum comentário é anterior ao chamado nem posterior a `agora`
   - "há anotação interna em pelo menos 4 chamados, sempre da equipe"
-- [ ] **Passo 2:** escreva os dados desta tabela, do mais antigo para o mais novo. Descrições e conversas ficam a cargo de quem implementa, sem dados que pareçam reais.
+- [x] **Passo 2:** escreva os dados desta tabela, do mais antigo para o mais novo. Descrições e conversas ficam a cargo de quem implementa, sem dados que pareçam reais.
 
 | Título | Quem | Situação | Horas atrás |
 |---|---|---|---|
@@ -57,7 +57,7 @@
 | Monitor piscando | Ana | aberto | 2 |
 | Sistema de ponto fora do ar | Lívia | aberto | 1 |
 
-- [ ] **Passo 3:** ajuste a contagem de `app.test.ts` (4 passa a 14, na lista vista pela equipe). Suítes e commit `feat: demonstração com 14 chamados plausíveis`.
+- [x] **Passo 3:** ajuste a contagem de `app.test.ts` (4 passa a 14, na lista vista pela equipe). Suítes e commit `feat: demonstração com 14 chamados plausíveis`.
 
 ### Tarefa 2: faixa com "Ver como" e o tempo que resta
 
@@ -69,8 +69,8 @@
 - `destinoDaTroca(caminho: string, perfil: Perfil, podeVer: boolean): string`, que devolve o próprio caminho se for uma ficha que o perfil pode ver e, nos outros casos, `telaInicial(perfil)`
 - `Faixa.svelte`, com `{ usuario: Usuario }`: região com o nome acessível "Demonstração"
 
-- [ ] **Passo 1:** testes que falham, em `faixa.test.ts`, para as duas funções: `/ficha/3` com `podeVer` verdadeiro e falso; `/contas` e `/senha`; os três perfis.
-- [ ] **Passo 2:** testes que falham, em `faixa.e2e.ts`:
+- [x] **Passo 1:** testes que falham, em `faixa.test.ts`, para as duas funções: `/ficha/3` com `podeVer` verdadeiro e falso; `/contas` e `/senha`; os três perfis.
+- [x] **Passo 2:** testes que falham, em `faixa.e2e.ts`:
   - "troca de perfil sem perder nada": Ana abre um chamado, "Ver como" Caio cai em `/fila`, e o chamado está lá
   - "na ficha, continua na mesma ficha": Caio na ficha de "Monitor piscando", e depois Ana
   - "na ficha de outra pessoa, Ana vai para os chamados dela": a partir de "Sistema de ponto fora do ar", termina em `/canhotos`
@@ -80,9 +80,9 @@
   - "cabe em um celular": 390 de largura, `larguraQueSobra` até 0, e a faixa não cobre o cabeçalho
   - "dá para trocar só com o teclado, e o foco fica visível"
   - em `compilacao.test.ts`, "sem a demonstração, não há faixa": o código não contém "Ver como"
-- [ ] **Passo 3:** a troca faz `POST /demonstracao/entrar`; para Ana em uma ficha, confere antes de mudar a tela se `GET /chamados/:id` responde; depois `sessao.assumir` e `navegacao.ir`. Durante a troca, os botões ficam ocupados, e um segundo clique não faz outro pedido.
-- [ ] **Passo 4:** a faixa consulta a situação ao aparecer e ao voltar para a aba. O texto do tempo se refaz a cada minuto, sem pedido à API; vencido o prazo, chama `sessao.carregar()`, que leva à capa.
-- [ ] **Passo 5:** confira por captura de tela, em 1280 e 390 de largura. Suítes e commit `feat: troca de perfil em qualquer tela da demonstração`.
+- [x] **Passo 3:** a troca faz `POST /demonstracao/entrar`; para Ana em uma ficha, confere antes de mudar a tela se `GET /chamados/:id` responde; depois `sessao.assumir` e `navegacao.ir`. Durante a troca, os botões ficam ocupados, e um segundo clique não faz outro pedido.
+- [x] **Passo 4:** a faixa consulta a situação ao aparecer e ao voltar para a aba. O texto do tempo se refaz a cada minuto, sem pedido à API; vencido o prazo, chama `sessao.carregar()`, que leva à capa.
+- [x] **Passo 5:** confira por captura de tela, em 1280 e 390 de largura. Suítes e commit `feat: troca de perfil em qualquer tela da demonstração`.
 
 ### Tarefa 3: "Recomeçar" e visita trocada em outra aba
 
@@ -92,15 +92,15 @@
 - `sessao.epoca: number`, reativo, que aumenta em `esquecerTudo`; o `{#key}` de `App.svelte` passa a usar a época e o `usuario.id`, para a tela ser refeita mesmo com o mesmo número de conta
 - `sessao.trocarVisita(usuario: Usuario): void`: `esquecerTudo` e `assumir`, sem espera entre os dois
 
-- [ ] **Passo 1:** testes que falham:
+- [x] **Passo 1:** testes que falham:
   - "recomeçar pede confirmação no próprio botão": o primeiro clique troca o texto para "Apagar tudo e recomeçar?" e não faz pedido; Escape ou tirar o foco volta a "Recomeçar"
   - "recomeçar apaga tudo e mantém o perfil": o chamado aberto antes some, um rascunho também, e a pessoa cai na tela inicial do perfil
   - "se passou do limite, diz quanto esperar" (`page.route` com 429 e `retry-after`): a visita e o rascunho continuam
   - "recomeçar sem resposta, mas já trocada": `page.route` faz o pedido real (`rota.fetch()`) e devolve 500; o rascunho some
   - "duas abas": as duas na mesma ficha como Ana, a segunda com um rascunho; a primeira recomeça; ao voltar para a segunda, o campo está vazio
   - "a visita acabou no servidor, e Ver como cria outra": os cookies somem sem aviso à aba; clicar em Caio e depois em Ana não traz o rascunho antigo
-- [ ] **Passo 2:** a faixa guarda o `expiraEm` da última consulta. Consulta de novo ao voltar para a aba, depois de cada troca de perfil (antes de `assumir`) e depois de uma falha ao recomeçar. Se havia um valor e o novo é outro, `trocarVisita`. Respostas atrasadas são ignoradas, como em `consultar`, da `Capa`.
-- [ ] **Passo 3:** marque o item 9 em `2026-12-25-demonstracao-capa-pendencias.md`. Suítes e commit `feat: recomeça a demonstração em qualquer tela`.
+- [x] **Passo 2:** a faixa guarda o `expiraEm` da última consulta. Consulta de novo ao voltar para a aba, depois de cada troca de perfil (antes de `assumir`) e depois de uma falha ao recomeçar. Se havia um valor e o novo é outro, `trocarVisita`. Respostas atrasadas são ignoradas, como em `consultar`, da `Capa`.
+- [x] **Passo 3:** marque o item 9 em `2026-12-25-demonstracao-capa-pendencias.md`. Suítes e commit `feat: recomeça a demonstração em qualquer tela`.
 
 ### Tarefa 4: pausa da consulta sem ação da pessoa
 
@@ -108,19 +108,19 @@
 
 **Produz:** `class Presenca`, com `constructor(agora?: () => number)`, `ausente(): boolean` (5 minutos ou mais desde a última ação), `agir(): void` e `aoVoltar(avisar: () => void): () => void`, que avisa só na ação que encerra uma ausência e devolve a função que para. A instância `presenca` e a ligação com os eventos `pointerdown`, `pointermove`, `keydown`, `wheel` e `visibilitychange` ficam no mesmo arquivo.
 
-- [ ] **Passo 1:** testes que falham, em `presenca.test.ts`, com relógio de mentira: 4 min 59 s não é ausência; 5 min é; `agir` encerra e avisa uma vez; sem ausência, não avisa; depois de parar, não avisa.
-- [ ] **Passo 2:** testes que falham, em `pausa.e2e.ts`, com `page.clock`: na fila, depois de 5 minutos sem ação, mais 60 s não fazem nenhum `GET /chamados`; mover o mouse faz um na hora, e a consulta a cada 15 s volta.
-- [ ] **Passo 3:** em `Consulta.iniciar`, a consulta periódica não roda com `presenca.ausente()`, e `aoVoltar` chama `atualizarSeVisivel`. Em `compilacao.test.ts`, "sem a demonstração, a consulta não pausa": o código não contém `wheel`, que no front só `presenca.ts` usa (confira também nas dependências compiladas).
-- [ ] **Passo 4:** suítes e commit `feat: a demonstração para de consultar quando ninguém está usando`.
+- [x] **Passo 1:** testes que falham, em `presenca.test.ts`, com relógio de mentira: 4 min 59 s não é ausência; 5 min é; `agir` encerra e avisa uma vez; sem ausência, não avisa; depois de parar, não avisa.
+- [x] **Passo 2:** testes que falham, em `pausa.e2e.ts`, com `page.clock`: na fila, depois de 5 minutos sem ação, mais 60 s não fazem nenhum `GET /chamados`; mover o mouse faz um na hora, e a consulta a cada 15 s volta.
+- [x] **Passo 3:** em `Consulta.iniciar`, a consulta periódica não roda com `presenca.ausente()`, e `aoVoltar` chama `atualizarSeVisivel`. Em `compilacao.test.ts`, "sem a demonstração, a consulta não pausa": o código não contém `wheel`, que no front só `presenca.ts` usa (confira também nas dependências compiladas).
+- [x] **Passo 4:** suítes e commit `feat: a demonstração para de consultar quando ninguém está usando`.
 
 ### Tarefa 5: conferência da publicação e documentos
 
 **Files:** alterar `scripts/conferir-publicacao.ts`, `tests/scripts/conferir-publicacao.test.ts`, `README.md`, `CLAUDE.md` e `docs/publicacao.md`.
 
-- [ ] **Passo 1:** teste que falha: "reprova se não dá para recomeçar", com `/demonstracao/recomecar` respondendo 500. A aplicação do teste passa a usar `limites: { ...LIMITES, novasPorHora: 1_000 }`, porque cada conferência cria duas visitas.
-- [ ] **Passo 2:** `conferir` recomeça no fim como atendente e exige que a lista não tenha mais o chamado "Conferência da publicação".
-- [ ] **Passo 3:** o `beforeAll` desse arquivo recebe limite de 30 s: o preparo dos bancos passou dos 5 s padrão em duas execuções locais em 2026-12-26.
-- [ ] **Passo 4:** documentos: a faixa e a pausa no `CLAUDE.md`, o passo novo em `publicacao.md`. Suítes e commit `feat: confere o recomeço antes de liberar a publicação`.
+- [x] **Passo 1:** teste que falha: "reprova se não dá para recomeçar", com `/demonstracao/recomecar` respondendo 500. A aplicação do teste passa a usar `limites: { ...LIMITES, novasPorHora: 1_000 }`, porque cada conferência cria duas visitas.
+- [x] **Passo 2:** `conferir` recomeça no fim como atendente e exige que a lista não tenha mais o chamado "Conferência da publicação".
+- [x] **Passo 3:** o `beforeAll` desse arquivo recebe limite de 30 s: o preparo dos bancos passou dos 5 s padrão em duas execuções locais em 2026-12-26.
+- [x] **Passo 4:** documentos: a faixa e a pausa no `CLAUDE.md`, o passo novo em `publicacao.md`. Suítes e commit `feat: confere o recomeço antes de liberar a publicação`.
 
 ## Verificação final
 - [ ] As três suítes passam. `bun run build:demonstracao` e `bun run demonstracao`: percorra capa, troca, recomeço e duas abas no navegador, e pare o servidor.

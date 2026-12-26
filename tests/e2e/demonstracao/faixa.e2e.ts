@@ -318,3 +318,74 @@ test("na mesma visita, trocar de perfil e voltar mantém o rascunho", async ({ p
   await verComo(page, "Ana").click();
   await expect(page.getByRole("textbox", { name: "Sua resposta" })).toHaveValue("Ainda não enviei");
 });
+
+const SITUACAO = /\/demonstracao$/;
+
+test("mesmo já sabendo que a visita acabou, Ver como não leva rascunhos para a nova", async ({ page, context }) => {
+  await entrarComo(page, "Ana, solicitante");
+  await expect(faixa(page).getByText(/^Some em/)).toBeVisible();
+  await escrever(page, "Escrito na visita anterior");
+  await context.clearCookies();
+  // Só a faixa consegue resposta: a tela ainda não sabe que a sessão acabou.
+  await page.route("**/auth/eu", (rota) => rota.abort());
+  await page.route(/\/chamados(\/|$)/, (rota) => rota.abort());
+  const situacao = page.waitForResponse(SITUACAO);
+  await voltarAAba(page);
+  await (await situacao).finished();
+  await expect(faixa(page).getByText(/^Some em/)).toHaveCount(0);
+  await page.unroute("**/auth/eu");
+  await page.unroute(/\/chamados(\/|$)/);
+  await verComo(page, "Caio").click();
+  await expect(verComo(page, "Caio")).toHaveAttribute("aria-pressed", "true", CRIAR_BANCO);
+  await verComo(page, "Ana").click();
+  await expect(titulo(page, "Meus chamados")).toBeVisible();
+  await abrirFicha(page);
+  await expect(page.getByRole("textbox", { name: "Sua resposta" })).toHaveValue("");
+});
+
+test("se a tela descobre o fim da visita durante a troca, a troca termina mesmo assim", async ({ page, context }) => {
+  await entrarComo(page, "Ana, solicitante");
+  await expect(faixa(page).getByText(/^Some em/)).toBeVisible();
+  const { promise: espera, resolve: soltar } = Promise.withResolvers<void>();
+  await page.route(ENTRAR, async (rota) => {
+    await espera;
+    await rota.continue();
+  });
+  await context.clearCookies();
+  await verComo(page, "Caio").click();
+  await voltarAAba(page);
+  await expect(page.getByText("Entre e mexa à vontade")).toBeVisible();
+  soltar();
+  await expect(titulo(page, "Fila")).toBeVisible(CRIAR_BANCO);
+  await expect(verComo(page, "Caio")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("na capa, uma visita criada em outra aba não recebe rascunhos da anterior", async ({ page, context }) => {
+  await entrarComo(page, "Ana, solicitante");
+  await expect(faixa(page).getByText(/^Some em/)).toBeVisible();
+  await escrever(page, "Escrito na visita anterior");
+  await context.clearCookies();
+  await voltarAAba(page);
+  await expect(page.getByText("Entre e mexa à vontade")).toBeVisible();
+  const outra = await context.newPage();
+  await entrarComo(outra, "Caio, atendente");
+  await outra.getByRole("button", { name: "Sair" }).click();
+  await expect(outra.getByText("Sua demonstração continua")).toBeVisible();
+  await voltarAAba(page);
+  await expect(page.getByText("Sua demonstração continua")).toBeVisible();
+  await page.getByRole("button", { name: "Ana, solicitante" }).click();
+  await expect(titulo(page, /Ordem de serviço/)).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Sua resposta" })).toHaveValue("");
+});
+
+test("se Ver como cria outra visita, começa pela tela inicial, e não por uma ficha que sumiu", async ({ page, context }) => {
+  await entrarComo(page, "Ana, solicitante");
+  await expect(faixa(page).getByText(/^Some em/)).toBeVisible();
+  await page.request.post("/chamados", { data: { titulo: "Só da visita anterior", descricao: "x" } });
+  await page.goto("/ficha/15");
+  await expect(page.getByText("Só da visita anterior")).toBeVisible();
+  await expect(faixa(page).getByText(/^Some em/)).toBeVisible();
+  await context.clearCookies();
+  await verComo(page, "Caio").click();
+  await expect(titulo(page, "Fila")).toBeVisible(CRIAR_BANCO);
+});

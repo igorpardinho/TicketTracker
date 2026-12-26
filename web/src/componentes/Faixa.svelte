@@ -7,6 +7,7 @@
   import { navegacao } from "../lib/navegacao.svelte";
   import { type Perfil, telaInicial, type Usuario } from "../lib/rotas";
   import { sessao } from "../lib/sessao.svelte";
+  import { anotarVisita, esquecerVisita } from "../lib/visita";
 
   const MINUTO_MS = 60_000;
 
@@ -23,17 +24,19 @@
   let vez = 0;
 
   // Diz se a visita é outra, trocada por outra aba ou por um pedido que ficou sem resposta.
-  async function consultar() {
+  // `entrou`: quem a API acabou de confirmar. Sem isso, pergunta a ela, porque a troca pode ter sido com outro perfil.
+  async function consultar(entrou?: Usuario) {
     const estaVez = ++vez;
     const { dados } = await pedir(apiDaDemonstracao.demonstracao.get());
     if (estaVez !== vez || !dados) return false;
-    const outra = expiraEm !== null && dados.expiraEm !== null && dados.expiraEm !== expiraEm;
     expiraEm = dados.expiraEm;
     agora = new Date();
-    if (!outra) return false;
-    sessao.trocarVisita(usuario);
-    // Quem trocou pode ter entrado com outro perfil.
-    await sessao.carregar();
+    if (!anotarVisita(dados.expiraEm)) return false;
+    // A sessão pode ter vencido durante a consulta.
+    const atual = entrou ?? sessao.usuario;
+    if (atual) sessao.trocarVisita(atual);
+    else sessao.esquecerTudo();
+    if (!entrou) await sessao.carregar();
     return true;
   }
 
@@ -69,8 +72,8 @@
     const { dados, falha } = await pedir(apiDaDemonstracao.demonstracao.entrar.post({ perfil }));
     if (dados) {
       // Se a visita tinha acabado, o servidor criou outra.
-      await consultar();
-      const destino = destinoDaTroca(navegacao.caminho, perfil, await podeVerFicha(perfil));
+      const outra = await consultar(dados);
+      const destino = outra ? telaInicial(perfil) : destinoDaTroca(navegacao.caminho, perfil, await podeVerFicha(perfil));
       if (destino !== navegacao.caminho) navegacao.ir(destino);
       sessao.assumir(dados);
     } else {
@@ -93,7 +96,7 @@
     const { dados, falha } = await pedir(apiDaDemonstracao.demonstracao.recomecar.post({ perfil }));
     if (dados) {
       // A próxima consulta traz o prazo novo, e não pode achar que a visita mudou outra vez.
-      expiraEm = null;
+      esquecerVisita();
       irParaOInicio(perfil);
       sessao.trocarVisita(dados);
       await consultar();
