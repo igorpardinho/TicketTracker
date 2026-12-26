@@ -103,7 +103,8 @@ export function demonstracaoRoutes({ visitas, conexoes, origemDe, cookieSeguro, 
     .post("/recomecar", async ({ body, cookie, request, server }) => {
       const nova = await visitas.recomecar(codigoDaVisita(cookie), origemDe({ request, server }));
       if (!nova) throw new SemVisitaError("Sua demonstração terminou. Escolha um perfil para começar outra");
-      await conexoes.fechar(nova.anterior.banco);
+      // Antes da limpeza de `estrear`, mas sem esperar por uma consulta em curso.
+      depois(conexoes.fechar(nova.anterior.banco).catch((error) => console.error(resumirErro(error))));
       return estrear(nova, body.perfil, cookie);
     }, {
       body: entradaModel,

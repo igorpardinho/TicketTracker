@@ -94,6 +94,7 @@ test("recomeçar troca o banco, invalida o código antigo e conta no limite", as
   expect(segunda!.visita.banco).not.toBe(primeira.visita.banco);
   expect(await visitas.achar(primeira.codigo)).toBeUndefined();
   expect(await visitas.achar(segunda!.codigo)).toEqual(segunda!.visita);
+  await visitas.limpar();
   expect(await bancosDeVisita()).toEqual([segunda!.visita.banco]);
   await expect(visitas.recomecar(segunda!.codigo, "a")).rejects.toBeInstanceOf(MuitasVisitasError);
   // Recusado, a visita atual continua valendo.
@@ -138,6 +139,7 @@ test("dois recomeços ao mesmo tempo deixam uma visita só", async () => {
   const { codigo } = await visitas.criar("a");
   const novas = await Promise.all([visitas.recomecar(codigo, "a"), visitas.recomecar(codigo, "a")]);
   expect(novas.filter(Boolean)).toHaveLength(1);
+  await visitas.limpar();
   expect(await bancosDeVisita()).toEqual([novas.find(Boolean)!.visita.banco]);
 });
 
