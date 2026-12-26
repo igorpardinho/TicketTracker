@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -56,6 +56,9 @@ function abrirNavegador(aplicacao: ReturnType<typeof createDemonstracao>, origem
   };
 }
 
+// O que ficou para depois da resposta.
+const tarefas: Promise<unknown>[] = [];
+
 function abrir(limites: Partial<typeof LIMITES> = {}) {
   const aplicacao = createDemonstracao({
     controle: demo.controle,
@@ -66,6 +69,7 @@ function abrir(limites: Partial<typeof LIMITES> = {}) {
     proxyConfiavel: true,
     web,
     limites: { ...LIMITES, ...limites },
+    depois: (tarefa) => tarefas.push(tarefa),
   });
   abertas.push(aplicacao);
   return aplicacao;
@@ -172,8 +176,8 @@ test("conta criada pelo admin entra com e-mail e senha dentro da visita", async 
 });
 
 test("recusa o que passa do limite de chamados, comentários e contas", async () => {
-  // O modelo já traz 4 chamados, 3 comentários e 3 contas.
-  const pessoa = abrirNavegador(abrir({ chamados: 5, comentarios: 4, contas: 4 }));
+  // O modelo já traz 14 chamados, 23 comentários e 5 contas.
+  const pessoa = abrirNavegador(abrir({ chamados: 15, comentarios: 24, contas: 6 }));
   await pessoa.entrar("solicitante");
   const chamado = { titulo: "x", descricao: "x" };
   const aberto = await pessoa.pedir("POST", "/chamados", chamado);
@@ -246,8 +250,24 @@ test("recomeçar traz os dados de volta ao começo", async () => {
   expect(await res.json()).toMatchObject({ nome: "Caio" });
   const lista = await (await pessoa.pedir("GET", "/chamados")).text();
   expect(lista).not.toContain("Vai sumir");
-  expect(JSON.parse(lista)).toHaveLength(4);
+  expect(JSON.parse(lista)).toHaveLength(14);
+  await Promise.all(tarefas.splice(0));
   expect(await visitasAbertas()).toBe(1);
+});
+
+test("recomeçar não espera o banco anterior ser apagado", async () => {
+  const pessoa = abrirNavegador(abrir());
+  await pessoa.entrar("solicitante");
+  await Promise.all(tarefas.splice(0));
+  const { promise: espera, resolve: soltar } = Promise.withResolvers<void>();
+  const apagar = spyOn(demo.bancos, "apagar").mockImplementation(() => espera);
+  const res = pessoa.pedir("POST", "/demonstracao/recomecar", { perfil: "solicitante" });
+  const primeiro = await Promise.race([res.then(({ status }) => status), Bun.sleep(4_000).then(() => "esperou")]);
+  soltar();
+  await res;
+  await Promise.all(tarefas.splice(0));
+  apagar.mockRestore();
+  expect(primeiro).toBe(200);
 });
 
 test("todo caminho do sistema é entregue à visita", () => {

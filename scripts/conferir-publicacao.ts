@@ -11,6 +11,7 @@ type Opcoes = {
 };
 
 const TENTATIVAS = 10;
+const TITULO = "Conferência da publicação";
 // Está em `web/src/telas/Capa.svelte`.
 const FRASE_DA_CAPA = "Entre e mexa à vontade";
 // Fechados para o público: código-fonte, documentação e a limpeza sem segredo.
@@ -70,13 +71,16 @@ export async function conferir(
 
   await exigir("entrar como solicitante", 200, "POST", "/demonstracao/entrar", { perfil: "solicitante" });
   const aberto = await exigir("abrir um chamado", 201, "POST", "/chamados", {
-    titulo: "Conferência da publicação",
+    titulo: TITULO,
     descricao: "Aberto pela esteira de entrega.",
   });
   const { id } = (await aberto.json()) as { id: number };
   await exigir("trocar para atendente", 200, "POST", "/demonstracao/entrar", { perfil: "atendente" });
   await exigir("assumir o chamado", 200, "PATCH", `/chamados/${id}/status`, { status: "em_andamento" });
   await exigir("a lista abre", 200, "GET", "/chamados");
+  await exigir("recomeçar", 200, "POST", "/demonstracao/recomecar", { perfil: "atendente" });
+  const lista = await exigir("a lista abre de novo", 200, "GET", "/chamados");
+  if ((await lista.text()).includes(TITULO)) throw new Error("Depois de recomeçar, o chamado aberto continua na lista");
 }
 
 if (import.meta.main) {

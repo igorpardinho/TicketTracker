@@ -5,10 +5,10 @@ import type { Perfil } from "./rotas";
 
 export type SituacaoDaVisita = Static<typeof situacaoModel>;
 
-export const PERFIS: { perfil: Perfil; nome: string; faz: string }[] = [
-  { perfil: "solicitante", nome: "Ana", faz: "Abre e acompanha chamados" },
-  { perfil: "atendente", nome: "Caio", faz: "Atende a fila e carimba a situação" },
-  { perfil: "admin", nome: "Renata", faz: "Atende e cuida das contas" },
+export const PERFIS: { perfil: Perfil; nome: string; email: string; faz: string }[] = [
+  { perfil: "solicitante", nome: "Ana", email: "ana@exemplo.com", faz: "Abre e acompanha chamados" },
+  { perfil: "atendente", nome: "Caio", email: "caio@exemplo.com", faz: "Atende a fila e carimba a situação" },
+  { perfil: "admin", nome: "Renata", email: "renata@exemplo.com", faz: "Atende e cuida das contas" },
 ];
 
 // Ela pode ter vencido depois que a situação chegou, com a capa aberta.

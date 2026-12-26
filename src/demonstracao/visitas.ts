@@ -214,7 +214,7 @@ export function criarVisitas({ controle, bancos, segredo, limites = LIMITES }: O
       if (!anterior) return undefined;
       const nova = await abrir(cifrarOrigem(endereco), anterior);
       if (!nova) return undefined;
-      await apagarOuRegistrar(bancos, anterior.banco);
+      // O banco da anterior fica para a limpeza: apagá-lo demora mais do que criar o novo.
       return { ...nova, anterior };
     },
     situacao: situacaoDepoisDeLimpar,

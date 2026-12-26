@@ -1,5 +1,6 @@
 import type { Falha } from "./api";
 import { memoria } from "./memoria";
+import { presenca } from "./presenca-da-tela";
 import { sessao } from "./sessao.svelte";
 
 const INTERVALO_MS = 15_000;
@@ -60,12 +61,20 @@ export class Consulta<T> {
     this.#ativa = true;
     abertas.set(this.#chave, this);
     this.atualizar();
-    const relogio = setInterval(atualizarSeVisivel, INTERVALO_MS);
+    const periodica = () => {
+      // Na demonstração, sem ninguém usando, a consulta manteria o banco acordado à toa.
+      if (import.meta.env.VITE_DEMONSTRACAO === "true" && presenca().ausente()) return;
+      atualizarSeVisivel();
+    };
+    const relogio = setInterval(periodica, INTERVALO_MS);
+    const pararDeEsperar =
+      import.meta.env.VITE_DEMONSTRACAO === "true" ? presenca().aoVoltar(atualizarSeVisivel) : undefined;
     document.addEventListener("visibilitychange", atualizarSeVisivel);
     return () => {
       this.#ativa = false;
       if (abertas.get(this.#chave) === this) abertas.delete(this.#chave);
       clearInterval(relogio);
+      pararDeEsperar?.();
       document.removeEventListener("visibilitychange", atualizarSeVisivel);
     };
   }

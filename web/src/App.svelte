@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import Cabecalho from "./componentes/Cabecalho.svelte";
+  import Faixa from "./componentes/Faixa.svelte";
   import { navegacao } from "./lib/navegacao.svelte";
   import { destinoSeguro, resolver, tituloDaTela } from "./lib/rotas";
   import { sessao } from "./lib/sessao.svelte";
@@ -50,7 +51,11 @@
 
 <svelte:document onvisibilitychange={() => !document.hidden && sessao.carregar()} />
 
-<!-- `VITE_DEMONSTRACAO` fica escrita em cada condição: é assim que a compilação normal descarta a capa. -->
+<!-- `VITE_DEMONSTRACAO` fica escrita em cada condição: é assim que a compilação normal descarta a capa e a faixa. -->
+{#if import.meta.env.VITE_DEMONSTRACAO === "true"}
+  <!-- Fora das telas, para continuar igual quando elas mudam. -->
+  {#if sessao.usuario}<Faixa usuario={sessao.usuario} />{/if}
+{/if}
 {#if sessao.estado === "carregando"}
   <p class="abrindo">Abrindo o TicketTracker</p>
 {:else if sessao.estado === "sem-conexao"}
@@ -61,7 +66,7 @@
     {#if import.meta.env.VITE_DEMONSTRACAO === "true"}<Capa />{:else}<Entrar />{/if}
   {:else if sessao.usuario}
     <!-- Outra pessoa pode ter entrado em outra aba: nada do que a primeira via continua. -->
-    {#key sessao.usuario.id}
+    {#key `${sessao.epoca}/${sessao.usuario.id}`}
       <Cabecalho usuario={sessao.usuario} />
       <main>
         {#if destino.tela === "fila"}

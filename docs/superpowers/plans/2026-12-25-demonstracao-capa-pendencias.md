@@ -4,7 +4,7 @@
 > plano (`2026-12-25-demonstracao-capa.md`). Cada item segue o TDD do projeto: primeiro o teste que falha.
 
 A revisão independente da branch `feat/demonstracao-capa`, em 2026-12-25, não achou nada crítico nem mudança na instalação
-normal. Os itens 1 a 8 estão corrigidos. Falta o 9, que depende da faixa e entra com ela.
+normal. Todos os itens estão corrigidos; o 9 entrou com a faixa (`2026-12-26-demonstracao-faixa.md`).
 
 Os arquivos principais são `web/src/telas/Capa.svelte` e `tests/e2e/demonstracao/capa.e2e.ts`.
 
@@ -38,7 +38,7 @@ Os arquivos principais são `web/src/telas/Capa.svelte` e `tests/e2e/demonstraca
   **Correção:** `/* @__PURE__ */` antes dela, e conferir em `web/dist`.
 - [x] **8. Voltar do navegador durante a espera** recria a capa destravada, e outro clique pode criar uma segunda visita.
   **Correção:** guardar a entrada em curso fora do componente.
-- [ ] **9. Duas abas:** uma cria uma visita nova, e a outra, com o rascunho antigo, segue sem passar pela capa.
+- [x] **9. Duas abas:** uma cria uma visita nova, e a outra, com o rascunho antigo, segue sem passar pela capa.
   **Correção:** na faixa, comparar o `expiraEm` e limpar quando ele mudar.
 
 ## Depois disto

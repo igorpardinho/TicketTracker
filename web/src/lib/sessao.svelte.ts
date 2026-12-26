@@ -6,6 +6,8 @@ import type { Usuario } from "./rotas";
 class Sessao {
   usuario = $state<Usuario | null>(null);
   estado = $state<"carregando" | "pronta" | "sem-conexao">("carregando");
+  // Muda quando tudo é esquecido, para a tela ser refeita mesmo com outra pessoa de mesmo número.
+  epoca = $state(0);
   // Muda a cada entrada ou saída, para uma consulta antiga não desfazer a mais nova.
   #versao = 0;
 
@@ -48,7 +50,14 @@ class Sessao {
   esquecerTudo() {
     respostas.apagarTudo();
     aberturas.apagarTudo();
+    this.epoca += 1;
     memoria.pertence(null);
+  }
+
+  // A visita da demonstração é outra: as contas têm os mesmos números, mas nada do que a tela sabe vale nela.
+  trocarVisita(usuario: Usuario) {
+    this.esquecerTudo();
+    this.assumir(usuario);
   }
 
   // A API acabou de confirmar quem está na sessão.
