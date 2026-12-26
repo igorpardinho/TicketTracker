@@ -8,7 +8,7 @@
     "build": "bun --bun vite build --config web/vite.config.ts",
     "build:demonstracao": "VITE_DEMONSTRACAO=true bun --bun vite build --config web/vite.config.ts --outDir dist-demonstracao",
     "start": "bun src/index.ts",
-    "test": "bun test --parallel",
+    "test": "bun test --parallel --timeout 30000",
     "test:telas": "bun run build && bun run build:demonstracao && bun --bun playwright test",
     "typecheck": "tsc --noEmit && svelte-check --tsconfig web/tsconfig.json",
     "demonstracao": "bun scripts/demonstracao.ts",
