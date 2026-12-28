@@ -2,6 +2,8 @@
 
 Gestão de chamados (help desk): API em Bun, Elysia, Drizzle ORM e PostgreSQL; front em Svelte e Vite. Instalação no `README.md`.
 
+Como trabalhar aqui, situação do projeto e lições já aprendidas: @AGENTS.md
+
 ## Comandos
 - `docker compose up -d --wait`: sobe o banco, exigido pelos testes
 - `bun run dev`: sobe a API (3000) e o front (5173); `bun run dev:api` sobe só a API
