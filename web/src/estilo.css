@@ -69,8 +69,8 @@ h1:focus {
 ::view-transition-group(ficha) {
   overflow: clip;
   overflow-clip-margin: 6px;
-  animation-duration: 0.26s;
-  animation-timing-function: cubic-bezier(0.3, 0.1, 0.2, 1);
+  animation-duration: 0.34s;
+  animation-timing-function: cubic-bezier(0.3, 0.2, 0.1, 1);
 }
 
 /* O papel já é o da tela nova; o que estava escrito na antiga some logo no começo. */
@@ -81,7 +81,7 @@ h1:focus {
 
 ::view-transition-old(ficha) {
   z-index: 1;
-  animation-duration: 0.12s;
+  animation-duration: 0.16s;
   mix-blend-mode: normal;
 }
 

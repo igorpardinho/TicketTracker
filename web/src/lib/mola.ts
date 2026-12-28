@@ -49,3 +49,20 @@ export class Mola {
 
 // Onde a folha termina ao ser solta: 1 puxada, 0 guardada. O embalo conta tanto quanto a posição.
 export const terminoDoArraste = (posicao: number, velocidade: number): 0 | 1 => (posicao + velocidade * 8 > 0.5 ? 1 : 0);
+
+// A mais rápida que chega ao lugar sem passar dele: com menos atrito, a folha vai além e volta.
+export const MOLA_DA_FOLHA = { rigidez: 0.035, atrito: 0.7, precisao: 0.0008 };
+// Quanto da distância que falta a folha pode andar por passo, ao ser solta, e ainda parar no lugar.
+const EMBALO_MAXIMO = 0.19;
+
+// O embalo que a folha leva ao ser solta. Um puxão forte perto do fim a faria passar do lugar.
+export function embaloAte(destino: 0 | 1, posicao: number, velocidade: number) {
+  const limite = (destino - posicao) * EMBALO_MAXIMO;
+  return destino === 1 ? Math.min(velocidade, limite) : Math.max(velocidade, limite);
+}
+
+const CURVA_MAXIMA = 20;
+
+// Quanto a borda se curva, em pixels, para uma folha que anda `velocidade` pixels por passo.
+// Perto do máximo ela cresce cada vez menos, em vez de parar de repente.
+export const curvaDaBorda = (velocidade: number) => -CURVA_MAXIMA * Math.tanh(velocidade / 40);

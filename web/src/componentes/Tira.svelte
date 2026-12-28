@@ -46,12 +46,12 @@
     padding: 16px 22px 30px;
     color: var(--carbono);
     text-decoration: none;
-    transition: transform 0.16s cubic-bezier(0.3, 1.5, 0.5, 1);
+    transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
   }
 
   a:hover,
   a:focus-visible {
-    transform: translateY(-7px) rotate(-0.25deg);
+    transform: translateY(-5px) rotate(-0.25deg);
   }
 
   /* A ficha sobe sob o mouse; isto a mantém sob ele na borda de baixo. */

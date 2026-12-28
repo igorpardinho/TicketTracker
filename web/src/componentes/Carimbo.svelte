@@ -54,13 +54,18 @@
   }
 
   .bate {
-    animation: bater 0.16s ease-out;
+    animation: bater 0.28s ease-out;
   }
 
   @keyframes bater {
     from {
       opacity: 0.3;
       scale: 1.12;
+    }
+    /* A borracha aperta o papel, e a tinta assenta. */
+    45% {
+      opacity: 1;
+      scale: 0.985;
     }
   }
 
