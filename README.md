@@ -3,6 +3,17 @@ Sistema de Gestão de Chamados (Help Desk)
 
 API em [Bun](https://bun.sh) + [Elysia](https://elysiajs.com), com PostgreSQL e [Drizzle](https://orm.drizzle.team), e front em [Svelte](https://svelte.dev).
 
+## Demonstração
+**[Abrir a demonstração](https://tickettracker-nine.vercel.app)**
+
+Entre com um clique como solicitante, atendente ou admin. Cada visita tem um banco só dela, com chamados fictícios, que some em 24 horas.
+
+![Capa da demonstração, com a escolha entre os três perfis](docs/capturas/capa.png)
+![Fila de chamados, vista pelo atendente](docs/capturas/fila.png)
+![Ficha de um chamado, com a conversa e a mudança de situação](docs/capturas/ficha.png)
+
+Para rodar no seu computador: `bun run build:demonstracao && bun run demonstracao`, depois da instalação abaixo.
+
 ## Como rodar
 Requisitos: Bun 1.5+, Docker e Node 24 (só para checar os tipos dos arquivos Svelte).
 
