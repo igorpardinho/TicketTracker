@@ -1,15 +1,24 @@
 <script lang="ts">
   import type { Comentario } from "../lib/fila";
   import { dataHora } from "../lib/formato";
+  import { abrirEspaco } from "../lib/surgir";
 
   // `novo` é o comentário que a pessoa acabou de escrever aqui.
   let { comentarios, vazia, novo }: { comentarios: Comentario[]; vazia: string; novo?: number } = $props();
+
+  // A altura da frase de conversa vazia, que dá lugar ao primeiro comentário.
+  const FRASE = 26;
+
+  // Como ação, e não `@attach`: roda só na entrada do item, e não a cada atualização da conversa.
+  function entrar(item: HTMLElement, id: number) {
+    if (id === novo) abrirEspaco(item, comentarios.length === 1 ? FRASE : 0);
+  }
 </script>
 
 {#if comentarios.length > 0}
   <ul>
     {#each comentarios as { id, autor, dataCriacao, texto, interno } (id)}
-      <li class={{ interno }}>
+      <li class={{ interno }} use:entrar={id}>
         <div>
           <b>{autor.nome}{interno ? ", só para a equipe" : ""}</b>
           <time datetime={dataCriacao}>{dataHora(dataCriacao)}</time>

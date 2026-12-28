@@ -33,6 +33,8 @@ class Navegacao {
   linkSeguido: string | null = null;
   // O chamado que está indo da lista para a ficha, ou voltando.
   emTransicao = $state<number | null>(null);
+  // A troca de agora já tem movimento próprio: o da ficha ou o do gesto de voltar do navegador.
+  jaAnimada = false;
   // O endereço já mudou, mas a tela ainda não.
   trocando = false;
 
@@ -110,6 +112,7 @@ class Navegacao {
     const { anterior } = this.#entrada;
     const chamado = animar ? (levado ?? chamadoEntre(this.caminho, pathname)) : null;
     this.emTransicao = chamado;
+    this.jaAnimada = !animar || chamado !== null;
     this.trocando = true;
     await trocarTela(async () => {
       if (troca !== this.#troca) return;
