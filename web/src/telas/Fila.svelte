@@ -8,6 +8,7 @@
   import { contar, daSituacao, enderecoDaFila, filaVazia, filtrar, lerSituacao, SITUACOES, temBusca } from "../lib/fila";
   import { memoria } from "../lib/memoria";
   import { navegacao, seguirLink } from "../lib/navegacao.svelte";
+  import { surgir } from "../lib/surgir";
 
   // Centenas de fichas de uma vez deixariam a tela pesada.
   const POR_VEZ = 50;
@@ -31,6 +32,13 @@
   let campo: HTMLInputElement;
   let divisorias = $state<HTMLElement>();
   let lista = $state<HTMLElement>();
+
+  // Ao trocar de divisória, a lista nova surge. Ao chegar na fila, quem surge é a tela inteira.
+  let mostrada: typeof situacao | undefined;
+  $effect(() => {
+    if (mostrada && mostrada !== situacao && !navegacao.jaAnimada) tick().then(() => surgir(lista));
+    mostrada = situacao;
+  });
 
   // Troca o endereço atual: um Voltar sai da fila, em vez de desfazer letra por letra.
   const buscar = (texto: string) => navegacao.ir(enderecoDaFila({ situacao, busca: texto }), { trocar: true });

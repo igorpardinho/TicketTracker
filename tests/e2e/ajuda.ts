@@ -94,3 +94,18 @@ export async function outroAparelho(login: string, senha = SENHA) {
   const resposta = await contexto.post("/auth/login", { data: { email: `${login}@empresa.com`, senha } });
   return { entrada: resposta.status(), eu: async () => (await contexto.get("/auth/eu")).status() };
 }
+
+export type Animada = { elemento: string; propriedades: string[] };
+
+// Anota o que o código anima com `animate`, na ordem. Chame antes de abrir a página.
+export async function anotarAnimacoes(page: Page) {
+  await page.addInitScript(`{
+    window.animadas = [];
+    const original = Element.prototype.animate;
+    Element.prototype.animate = function (quadros, opcoes) {
+      animadas.push({ elemento: this.localName, propriedades: Object.keys(quadros).sort() });
+      return original.call(this, quadros, opcoes);
+    };
+  }`);
+  return () => page.evaluate<Animada[]>("animadas");
+}

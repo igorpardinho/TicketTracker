@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { abrirChamado, alcancaveis, botaoEntrar, chamarComo, comSessao, preencher, puxarVia, titulo } from "../ajuda";
+import { abrirChamado, alcancaveis, anotarAnimacoes, botaoEntrar, chamarComo, comSessao, preencher, puxarVia, titulo } from "../ajuda";
 
 const branca = (page: Page) => page.getByRole("region", { name: /^(Via do solicitante|Ordem de serviço)$/ });
 const amarela = (page: Page) => page.getByRole("region", { name: "Via interna" });
@@ -468,4 +468,31 @@ test("no celular, quem anota também vê que o chamado fechou ou que a tela est�
   await expect(avisos.filter({ hasText: FECHADO })).toBeVisible();
   await expect(avisos.filter({ hasText: "Não foi possível atualizar" })).toHaveCount(0);
   await expect(anotacao(page)).toHaveValue("quase pronto");
+});
+
+const ESPACO = { elemento: "li", propriedades: ["height", "overflow", "paddingBlock"] };
+
+test("o espaço da própria resposta abre aos poucos, nas duas vias; o da resposta de outra pessoa, não", async ({ page }) => {
+  const animadas = await anotarAnimacoes(page);
+  await page.clock.install();
+  const id = await abrirChamado("Espaço");
+  await abrirComo(page, "caio", id);
+  await resposta(page).fill("Minha resposta");
+  await responder(page).click();
+  await expect(branca(page).getByRole("listitem")).toHaveCount(1);
+  expect(await animadas()).toEqual([ESPACO, ESPACO]);
+  await chamarComo("ana", "post", `/chamados/${id}/comentarios`, { texto: "Resposta da Ana", interno: false });
+  await page.clock.runFor(15_000);
+  await expect(branca(page).getByRole("listitem")).toHaveCount(2);
+  expect(await animadas()).toEqual([ESPACO, ESPACO]);
+});
+
+test("com movimento reduzido, a resposta aparece na hora", async ({ page }) => {
+  const animadas = await anotarAnimacoes(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await abrirComo(page, "caio", await abrirChamado("Na hora"));
+  await resposta(page).fill("Minha resposta");
+  await responder(page).click();
+  await expect(branca(page).getByRole("listitem")).toHaveCount(1);
+  expect(await animadas()).toEqual([]);
 });

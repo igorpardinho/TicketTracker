@@ -5,6 +5,7 @@
   import { navegacao } from "./lib/navegacao.svelte";
   import { destinoSeguro, resolver, tituloDaTela } from "./lib/rotas";
   import { sessao } from "./lib/sessao.svelte";
+  import { surgir } from "./lib/surgir";
   import Abrir from "./telas/Abrir.svelte";
   import Capa from "./telas/Capa.svelte";
   import Canhotos from "./telas/Canhotos.svelte";
@@ -43,8 +44,14 @@
     if (sessao.estado === "sem-conexao") primeira = false;
     if (sessao.estado !== "pronta" || !titulo) return;
     document.title = `${titulo} | TicketTracker`;
-    // Espera a tela nova ser desenhada.
-    if (!primeira) tick().then(focar);
+    if (!primeira) {
+      const { jaAnimada } = navegacao;
+      // Espera a tela nova ser desenhada.
+      tick().then(() => {
+        if (!jaAnimada) surgir(document.querySelector("main"));
+        focar();
+      });
+    }
     primeira = false;
   });
 </script>
