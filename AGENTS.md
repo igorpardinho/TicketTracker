@@ -51,7 +51,6 @@ O ritmo foi ajustado a pedido, porque a folha amarela parecia brusca. Ao mexer, 
 
 ## Situação em 2026-12-28
 - **Entregue:** API, front, demonstração pública, esteira até produção, README com link e capturas, e a revisão das animações (PRs #31 a #33).
-- **Em aberto:** apagar da Vercel o projeto `tickettracker-prototipo` e o banco dele, que a demonstração publicada substituiu. Só com a confirmação da pessoa.
 - **Para depois, sem data:** paginação da fila; hoje o teto da demonstração é de 200 chamados.
 
 Ao terminar uma entrega que mude algo daqui, atualize este arquivo no mesmo PR.
