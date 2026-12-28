@@ -77,12 +77,12 @@
     display: block;
     color: inherit;
     text-decoration: none;
-    transition: transform 0.16s cubic-bezier(0.3, 1.5, 0.5, 1);
+    transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
   }
 
   li a:hover,
   li a:focus-visible {
-    transform: translateY(-4px) rotate(-0.4deg);
+    transform: translateY(-3px) rotate(-0.4deg);
   }
 
   .vazia {

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { memoria } from "../lib/memoria";
-  import { Mola, terminoDoArraste } from "../lib/mola";
+  import { curvaDaBorda, embaloAte, Mola, MOLA_DA_FOLHA, terminoDoArraste } from "../lib/mola";
   import { comMovimento } from "../lib/movimento";
   import { navegacao } from "../lib/navegacao.svelte";
   import Folha from "./Folha.svelte";
@@ -39,10 +39,10 @@
   let movendo = $state(false);
 
   const molas = {
-    p: new Mola({ rigidez: 0.075, atrito: 0.74, precisao: 0.0008 }),
-    curva: new Mola({ rigidez: 0.09, atrito: 0.86, precisao: 0.03 }),
+    p: new Mola(MOLA_DA_FOLHA),
+    curva: new Mola({ rigidez: 0.09, atrito: 0.76, precisao: 0.03 }),
     onda: new Mola({ rigidez: 0.12, atrito: 0.84, precisao: 0.03 }),
-    canto: new Mola({ rigidez: 0.1, atrito: 0.74, precisao: 0.03, x: CANTO }),
+    canto: new Mola({ rigidez: 0.045, atrito: 0.66, precisao: 0.03, x: CANTO }),
   };
 
   let arrasto: { x: number; p: number; andou: boolean; quando: number; velocidade: number } | null = null;
@@ -76,7 +76,7 @@
     if (!arrasto) mexe = molas.p.avancar(ms);
     // A borda atrasa em relação à folha: quanto mais rápido o puxão, maior a curva.
     const velocidade = ((arrasto ? molas.p.x - p : molas.p.x - deP) * folha * (1000 / 60)) / ms;
-    molas.curva.alvo = Math.max(-20, Math.min(20, -velocidade * 1.5));
+    molas.curva.alvo = curvaDaBorda(velocidade);
     for (const mola of [molas.curva, molas.onda, molas.canto]) if (mola.avancar(ms)) mexe = true;
     mostrar();
     movendo = mexe;
@@ -156,8 +156,9 @@
     setTimeout(() => (arrastou = false));
     // Quem parou antes de soltar não deu embalo.
     const velocidade = evento.timeStamp - fim.quando > 80 ? 0 : fim.velocidade;
-    molas.p.v = velocidade;
-    ir(terminoDoArraste(molas.p.x, velocidade));
+    const destino = terminoDoArraste(molas.p.x, velocidade);
+    molas.p.v = embaloAte(destino, molas.p.x, velocidade);
+    ir(destino);
   }
 
   // Guardada, a amarela fica um pouco torta. Em uma folha longa, o mesmo ângulo esconderia a borda dela.
