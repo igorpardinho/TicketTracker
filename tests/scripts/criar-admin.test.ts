@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { listarUsuarios } from "../../src/modules/usuarios/service";
 import { criarCliente, SENHA } from "../helpers/api";
 import { abrirBancoDeTeste } from "../helpers/banco";
+import { abrirNoTerminal } from "../helpers/terminal";
 
 let banco: Awaited<ReturnType<typeof abrirBancoDeTeste>>;
 
@@ -56,4 +57,16 @@ test("sem banco, explica a falha sem mostrar a senha nem o hash dela", async () 
   expect(texto).toContain("ECONNREFUSED");
   expect(texto).not.toContain(SENHA);
   expect(texto).not.toContain("$argon2");
+});
+
+test("em terminal, cria um admin que entra com a senha digitada", async () => {
+  await using terminal = abrirNoTerminal("scripts/criar-admin.ts", { DATABASE_URL: banco.url });
+  await terminal.responder("Nome:", "Ana");
+  await terminal.responder("E-mail:", "ana@empresa.com");
+  await terminal.responder("(mínimo", SENHA);
+  await terminal.esperar("criado:");
+  expect(await terminal.codigo).toBe(0);
+  expect(terminal.texto()).not.toContain(SENHA);
+  const res = await criarCliente(banco.db).pedir("POST", "/auth/login", { email: "ana@empresa.com", senha: SENHA });
+  expect(res.status).toBe(200);
 });
