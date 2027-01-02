@@ -5,26 +5,28 @@ import { resumirErro } from "../src/log";
 import { novoUsuarioModel } from "../src/modules/usuarios/model";
 import { EmailEmUsoError } from "../src/modules/usuarios/erros";
 import { criarUsuario } from "../src/modules/usuarios/service";
+import { lerSenha } from "./ler-senha";
 
-// Desliga o eco do terminal para a senha não aparecer na tela.
-function perguntarSenha() {
-  const eco = (modo: "echo" | "-echo") => {
-    if (process.stdin.isTTY) Bun.spawnSync(["stty", modo], { stdin: "inherit" });
-  };
-  eco("-echo");
-  try {
-    return prompt("Senha (mínimo de 8 caracteres):") ?? "";
-  } finally {
-    eco("echo");
-    console.log();
+const PERGUNTA_SENHA = "Senha (mínimo de 8 caracteres):";
+
+async function perguntarSenha() {
+  if (process.stdin.isTTY) {
+    const senha = await lerSenha(process.stdin, process.stdout, `${PERGUNTA_SENHA} `);
+    if (senha !== null) return senha;
+    console.error("Cancelado.");
+    process.exit(130);
   }
+  // Sem terminal não há eco. O `prompt` já guardou o resto da entrada, então só ele alcança a senha.
+  const senha = prompt(PERGUNTA_SENHA) ?? "";
+  console.log();
+  return senha;
 }
 
 const { databaseUrl } = loadEnv(process.env);
 const dados = {
   nome: prompt("Nome:") ?? "",
   email: prompt("E-mail:") ?? "",
-  senha: perguntarSenha(),
+  senha: await perguntarSenha(),
   perfil: "admin" as const,
 };
 
